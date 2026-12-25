@@ -1,0 +1,1438 @@
+{
+ "standard": "ERC-XXXX: Verifiable Abstention and Evidence Binding",
+ "version": "2.0.0-draft",
+ "date": "2026-12-25",
+ "description": "18 deterministic decision vectors for the v2 VerdictReceipt (17 fields: adds criteriaHash), the EIP-712 binding and the fail-closed decision rules of ERC-XXXX.",
+ "domain": {
+  "name": "VerifiableAbstention",
+  "version": "1",
+  "chainId": 8453,
+  "verifyingContract": "0xe7f1725e7734ce288f8367e1bb143e90bb3f0512"
+ },
+ "eip712": {
+  "domainTypeString": "EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)",
+  "domainTypeHash": "0x8b73c3c69bb8fe3d512ecc4cf759cc79239f7b179b0ffacaa9a75d522b39400f",
+  "typeString": "VerdictReceipt(bytes32 requestId,bytes32 attemptId,address targetContract,bytes32 subjectId,bytes32 deliverableHash,bytes32 criteriaHash,uint8 verdict,uint8 independence,uint8 reasonCode,uint64 observedAt,uint64 validUntil,address evaluator,address client,address provider,bytes32 evidenceRoot,string escalationURI,uint64 reviewDeadline)",
+  "typeHash": "0xb63ce326116ae2433be180da4359ed10402eb1df680d332553f96e63c816ea86",
+  "domainSeparator": "0xe1e2132722488db39ffae7aea47d6805767d3f8fe0d17f8c9985510fb2503959"
+ },
+ "criteriaHashEncoding": {
+  "definition": "criteriaHash = keccak256(UTF-8 bytes of the criteria preimage). The bytes are hashed exactly as written: no Unicode normalization, no trimming, no added newline.",
+  "erc8183": "For an ERC-8183 job the preimage is the job description string passed to createJob, as UTF-8 bytes; a consumer can read it from the createJob calldata and recompute the hash itself.",
+  "otherHashFunctions": "A tool that commits to the same preimage with another hash (for example SHA-256 of the UTF-8 description) converts by re-hashing the same preimage bytes with keccak256. V12 compares keccak256 values only, so the raw SHA-256 digest must never be placed in criteriaHash.",
+  "workedExamples": {
+   "A": {
+    "preimage": "accept if the delivered file has a valid CSV header (timestamp,amount) and at least 10 data rows; job #42",
+    "preimageEncoding": "UTF-8 bytes, exactly as written: no normalization, no trimming, no added newline",
+    "preimageByteLength": 105,
+    "hashFunction": "keccak256",
+    "criteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec",
+    "sha256OfSamePreimage": "ef1e89386d9eaa03fdffe6c85516b382c1d9f1b06a0ab35ef3d581ea800b0d7c"
+   },
+   "B": {
+    "preimage": "accept if the delivered file has a valid CSV header (timestamp,amount) and at least 20 data rows; job #42",
+    "preimageEncoding": "UTF-8 bytes, exactly as written: no normalization, no trimming, no added newline",
+    "preimageByteLength": 105,
+    "hashFunction": "keccak256",
+    "criteriaHash": "0xf2fa10a883ecf5a1935ffcd5a62cf78e2b56c83bfb735020e19fdbcbdb6e26a7",
+    "sha256OfSamePreimage": "d6506806803e5753d9041705291d87bcf888c0e5867c19b4cd2b8f542a5d5645"
+   }
+  }
+ },
+ "enums": {
+  "verdict": {
+   "NONE": 0,
+   "PASS": 1,
+   "FAIL": 2,
+   "UNKNOWN": 3,
+   "STALE": 4,
+   "ABSTAIN": 5,
+   "HOLD": 6
+  },
+  "independence": {
+   "UNSPECIFIED": 0,
+   "SELF_REPORTED": 1,
+   "INDEPENDENT": 2
+  },
+  "reasonCode": {
+   "NONE": 0,
+   "OK": 1,
+   "MISMATCH": 2,
+   "INVALID_EVIDENCE": 3,
+   "EVIDENCE_MISSING": 4,
+   "EVIDENCE_UNREADABLE": 5,
+   "NOT_YET_OBSERVED": 6,
+   "EXPIRED": 7,
+   "NEWER_OBSERVATION_REQUIRED": 8,
+   "CONFLICT_OF_INTEREST": 9,
+   "OUT_OF_SCOPE": 10,
+   "POLICY_DENIED": 11,
+   "AWAITING_REVIEW": 12,
+   "CHALLENGE_WINDOW": 13,
+   "AWAITING_OBSERVATION": 14,
+   "INDEPENDENCE_REQUIRED": 15,
+   "OTHER": 255
+  }
+ },
+ "decisionRules": [
+  "No receipt, an unreadable receipt, or verdict NONE is UNKNOWN. It is never PASS.",
+  "PASS requires non-zero evidenceRoot, non-zero criteriaHash, non-zero deliverableHash, evaluator != address(0), validUntil > observedAt, and observedAt <= now < validUntil.",
+  "FAIL requires non-zero evidenceRoot and criteriaHash and means the evidence establishes a mismatch; absence of evidence is UNKNOWN.",
+  "ABSTAIN requires non-zero criteriaHash: an abstention names the question it declined to answer. UNKNOWN, STALE and HOLD may carry criteriaHash 0 where no criteria are determinable.",
+  "A PASS receipt presented at now >= validUntil is evaluated as STALE (EXPIRED), not PASS and not FAIL.",
+  "observedAt is the evaluator's claim and does not attest when the receipt was signed. A consumer that records a first-seen time (firstSeenAt: when it first recorded the signed receipt digest in a store the evaluator does not control) treats a receipt whose observedAt is later than firstSeenAt as not yet observed: UNKNOWN (NOT_YET_OBSERVED), disposition HOLD, and it must not be treated as current (V17). A receipt signed after the fact with an earlier observedAt does not establish the time of the decision; firstSeenAt is only an upper bound on when the signature existed (V18).",
+  "Independence: the address predicate isIndependent(evaluator, client, provider) is derived by any reader. evaluator == client or evaluator == provider MUST be recorded SELF_REPORTED; a receipt that sets INDEPENDENT in that case is rejected (InvalidIndependence, negative vector V14). With distinct addresses, INDEPENDENT is a signed disclosure that the evaluator reports no conflict of interest, not proof of independence; SELF_REPORTED with distinct addresses is valid (V15). A policy that requires independent evaluation needs a separate attestation.",
+  "Only PASS authorizes execution, and only once per requestId (consume-once).",
+  "recordVerdict is idempotent for a repeated (requestId, attemptId, digest) and reverts with AttemptConflict when the digest differs.",
+  "UNKNOWN, STALE, ABSTAIN and HOLD never authorize an action. An escalation pointer (escalationURI, reviewDeadline) routes them to review; a deadline that passes never upgrades the verdict.",
+  "A binding mismatch (chainId, targetContract, subjectId, deliverableHash, criteriaHash) rejects the receipt: disposition REJECT, no effective verdict, and no action. A rejected input is not UNKNOWN.",
+  "The only schema commitment is the EIP-712 type hash. There is no separate application-level schema hash field."
+ ],
+ "vectors": [
+  {
+   "id": "V01",
+   "name": "PASS, independent, fresh, criteria-bound -> executes once",
+   "covers": [
+    "PASS",
+    "INDEPENDENT",
+    "EXECUTE",
+    "consume-once",
+    "criteriaHash binding"
+   ],
+   "receipt": {
+    "requestId": "0x6c43e90a64942ca97f2e8275dc87801edad8e55ce85503b63c3d799f71fa7da3",
+    "attemptId": "0x01917fd6d52e451234fec4fa6df946d8a78d3cd316617a5bf0b82b83eb135dbc",
+    "targetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "subjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "deliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "verdict": 1,
+    "independence": 2,
+    "reasonCode": 1,
+    "observedAt": 1798023480,
+    "validUntil": 1798024200,
+    "evaluator": "0x3000000000000000000000000000000000000003",
+    "client": "0x1000000000000000000000000000000000000001",
+    "provider": "0x2000000000000000000000000000000000000002",
+    "evidenceRoot": "0x565d143eeb0e81fb35514bd969f923f4045d5cddd302f18c206d2b776f1c9521",
+    "escalationURI": "",
+    "reviewDeadline": 0,
+    "criteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec"
+   },
+   "context": {
+    "now": 1798023600,
+    "policy": {
+     "requireIndependentForAction": true
+    },
+    "expectedChainId": 8453,
+    "expectedTargetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "expectedSubjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "expectedDeliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "signer": "0x3000000000000000000000000000000000000003",
+    "state": {
+     "stored": false,
+     "consumed": false
+    },
+    "expectedCriteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec"
+   },
+   "expected": {
+    "digest": "0x3f66192ecf34ec308dc53c715d66698b093a93c742a052e7b87df9ed27f85d6f",
+    "structuralValid": true,
+    "bindingValid": true,
+    "isIndependent": true,
+    "fresh": true,
+    "effectiveVerdict": "PASS",
+    "effectiveReasonCode": "OK",
+    "disposition": "EXECUTE",
+    "actionAllowed": true,
+    "countsAsIndependentQualitySignal": true,
+    "escalation": null,
+    "consumeResult": {
+     "firstConsumption": true,
+     "consumed": true
+    }
+   },
+   "notes": "The only state in which an action may run. The PASS is fresh (observedAt <= now < validUntil), criteriaHash equals the criteria the consumer expects, and the evaluator is neither client nor provider."
+  },
+  {
+   "id": "V02",
+   "name": "PASS self-reported (evaluator == client) -> not an independent quality signal",
+   "covers": [
+    "PASS",
+    "SELF_REPORTED",
+    "independence separation"
+   ],
+   "receipt": {
+    "requestId": "0x6c43e90a64942ca97f2e8275dc87801edad8e55ce85503b63c3d799f71fa7da3",
+    "attemptId": "0x01917fd6d52e451234fec4fa6df946d8a78d3cd316617a5bf0b82b83eb135dbc",
+    "targetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "subjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "deliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "verdict": 1,
+    "independence": 1,
+    "reasonCode": 1,
+    "observedAt": 1798023480,
+    "validUntil": 1798024200,
+    "evaluator": "0x1000000000000000000000000000000000000001",
+    "client": "0x1000000000000000000000000000000000000001",
+    "provider": "0x2000000000000000000000000000000000000002",
+    "evidenceRoot": "0x565d143eeb0e81fb35514bd969f923f4045d5cddd302f18c206d2b776f1c9521",
+    "escalationURI": "",
+    "reviewDeadline": 0,
+    "criteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec"
+   },
+   "context": {
+    "now": 1798023600,
+    "policy": {
+     "requireIndependentForAction": false
+    },
+    "expectedChainId": 8453,
+    "expectedTargetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "expectedSubjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "expectedDeliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "signer": "0x1000000000000000000000000000000000000001",
+    "state": {
+     "stored": false,
+     "consumed": false
+    },
+    "expectedCriteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec"
+   },
+   "expected": {
+    "digest": "0x24edf909c5f9558d4c4c45cd17941931b79d1c8ab22d2345c518d533e5110fd2",
+    "structuralValid": true,
+    "bindingValid": true,
+    "isIndependent": false,
+    "fresh": true,
+    "effectiveVerdict": "PASS",
+    "effectiveReasonCode": "OK",
+    "disposition": "EXECUTE",
+    "actionAllowed": true,
+    "countsAsIndependentQualitySignal": false,
+    "escalation": null,
+    "consumeResult": {
+     "firstConsumption": true,
+     "consumed": true
+    },
+    "alternativePolicyOutcome": {
+     "policy": {
+      "requireIndependentForAction": true
+     },
+     "disposition": "HOLD",
+     "actionAllowed": false,
+     "reasonCode": "INDEPENDENCE_REQUIRED",
+     "countsAsIndependentQualitySignal": false
+    }
+   },
+   "notes": "A client can still settle its own job (ERC-8183 allows evaluator = client), but the receipt records SELF_REPORTED. Under requireIndependentForAction it stays HOLD. The same PASS MUST NOT be counted as independent verification."
+  },
+  {
+   "id": "V03",
+   "name": "FAIL mismatch -> block; evidence exists and contradicts the claim",
+   "covers": [
+    "FAIL",
+    "BLOCK",
+    "evidenceRoot"
+   ],
+   "receipt": {
+    "requestId": "0x6c43e90a64942ca97f2e8275dc87801edad8e55ce85503b63c3d799f71fa7da3",
+    "attemptId": "0x01917fd6d52e451234fec4fa6df946d8a78d3cd316617a5bf0b82b83eb135dbc",
+    "targetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "subjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "deliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "verdict": 2,
+    "independence": 2,
+    "reasonCode": 2,
+    "observedAt": 1798023480,
+    "validUntil": 1798024200,
+    "evaluator": "0x3000000000000000000000000000000000000003",
+    "client": "0x1000000000000000000000000000000000000001",
+    "provider": "0x2000000000000000000000000000000000000002",
+    "evidenceRoot": "0x565d143eeb0e81fb35514bd969f923f4045d5cddd302f18c206d2b776f1c9521",
+    "escalationURI": "",
+    "reviewDeadline": 0,
+    "criteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec"
+   },
+   "context": {
+    "now": 1798023600,
+    "policy": {
+     "requireIndependentForAction": true
+    },
+    "expectedChainId": 8453,
+    "expectedTargetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "expectedSubjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "expectedDeliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "signer": "0x3000000000000000000000000000000000000003",
+    "state": {
+     "stored": false,
+     "consumed": false
+    },
+    "expectedCriteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec"
+   },
+   "expected": {
+    "digest": "0x083a5e7c13d808d7f84aa56e289b94dd819a65f3794e24e53dd236ca23eaaf04",
+    "structuralValid": true,
+    "bindingValid": true,
+    "isIndependent": true,
+    "fresh": true,
+    "effectiveVerdict": "FAIL",
+    "effectiveReasonCode": "MISMATCH",
+    "disposition": "BLOCK",
+    "actionAllowed": false,
+    "countsAsIndependentQualitySignal": false,
+    "escalation": null,
+    "consumeResult": {
+     "firstConsumption": false,
+     "consumed": false,
+     "error": "VerdictNotActionable"
+    }
+   },
+   "notes": "FAIL requires non-zero evidenceRoot and criteriaHash; it blocks the requested payout. It is not a terminal rejection of the job."
+  },
+  {
+   "id": "V04",
+   "name": "UNKNOWN (evidence missing) -> hold, route to escalation; never PASS",
+   "covers": [
+    "UNKNOWN",
+    "HOLD",
+    "escalation",
+    "criteriaHash may be zero for UNKNOWN"
+   ],
+   "receipt": {
+    "requestId": "0x6c43e90a64942ca97f2e8275dc87801edad8e55ce85503b63c3d799f71fa7da3",
+    "attemptId": "0x01917fd6d52e451234fec4fa6df946d8a78d3cd316617a5bf0b82b83eb135dbc",
+    "targetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "subjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "deliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "verdict": 3,
+    "independence": 2,
+    "reasonCode": 4,
+    "observedAt": 1798023480,
+    "validUntil": 1798027200,
+    "evaluator": "0x3000000000000000000000000000000000000003",
+    "client": "0x1000000000000000000000000000000000000001",
+    "provider": "0x2000000000000000000000000000000000000002",
+    "evidenceRoot": "0x0000000000000000000000000000000000000000000000000000000000000000",
+    "escalationURI": "https://review.example.org/case/job-437",
+    "reviewDeadline": 1798027200,
+    "criteriaHash": "0x0000000000000000000000000000000000000000000000000000000000000000"
+   },
+   "context": {
+    "now": 1798023600,
+    "policy": {
+     "requireIndependentForAction": true
+    },
+    "expectedChainId": 8453,
+    "expectedTargetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "expectedSubjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "expectedDeliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "signer": "0x3000000000000000000000000000000000000003",
+    "state": {
+     "stored": false,
+     "consumed": false
+    },
+    "expectedCriteriaHash": "0x0000000000000000000000000000000000000000000000000000000000000000"
+   },
+   "expected": {
+    "digest": "0xa438540a2f86acf07daae8d48ef4df3a9a224b7549f8fff3a7e5fba1afa65ec5",
+    "structuralValid": true,
+    "bindingValid": true,
+    "isIndependent": true,
+    "fresh": true,
+    "effectiveVerdict": "UNKNOWN",
+    "effectiveReasonCode": "EVIDENCE_MISSING",
+    "disposition": "HOLD",
+    "actionAllowed": false,
+    "countsAsIndependentQualitySignal": false,
+    "escalation": {
+     "required": true,
+     "escalationURI": "https://review.example.org/case/job-437",
+     "reviewDeadline": 1798027200,
+     "deadlinePending": true
+    },
+    "consumeResult": {
+     "firstConsumption": false,
+     "consumed": false,
+     "error": "VerdictNotActionable"
+    }
+   },
+   "notes": "The evaluator cannot determine the criteria because the evidence never arrived, so criteriaHash is 0. A zero criteriaHash is allowed for UNKNOWN (required only for PASS, FAIL and ABSTAIN)."
+  },
+  {
+   "id": "V05",
+   "name": "STALE (freshness window elapsed) -> hold and re-observe, distinct from FAIL",
+   "covers": [
+    "STALE",
+    "freshness",
+    "EXPIRED"
+   ],
+   "receipt": {
+    "requestId": "0x6c43e90a64942ca97f2e8275dc87801edad8e55ce85503b63c3d799f71fa7da3",
+    "attemptId": "0x01917fd6d52e451234fec4fa6df946d8a78d3cd316617a5bf0b82b83eb135dbc",
+    "targetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "subjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "deliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "verdict": 4,
+    "independence": 2,
+    "reasonCode": 7,
+    "observedAt": 1798016400,
+    "validUntil": 1798023000,
+    "evaluator": "0x3000000000000000000000000000000000000003",
+    "client": "0x1000000000000000000000000000000000000001",
+    "provider": "0x2000000000000000000000000000000000000002",
+    "evidenceRoot": "0x565d143eeb0e81fb35514bd969f923f4045d5cddd302f18c206d2b776f1c9521",
+    "escalationURI": "https://review.example.org/case/job-437",
+    "reviewDeadline": 1798025400,
+    "criteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec"
+   },
+   "context": {
+    "now": 1798023600,
+    "policy": {
+     "requireIndependentForAction": true
+    },
+    "expectedChainId": 8453,
+    "expectedTargetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "expectedSubjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "expectedDeliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "signer": "0x3000000000000000000000000000000000000003",
+    "state": {
+     "stored": false,
+     "consumed": false
+    },
+    "expectedCriteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec"
+   },
+   "expected": {
+    "digest": "0xd99ca910eda97139a105dae248a9714fe345845ecd77aa753d36889d9bd76b87",
+    "structuralValid": true,
+    "bindingValid": true,
+    "isIndependent": true,
+    "fresh": false,
+    "effectiveVerdict": "STALE",
+    "effectiveReasonCode": "EXPIRED",
+    "disposition": "HOLD",
+    "actionAllowed": false,
+    "countsAsIndependentQualitySignal": false,
+    "escalation": {
+     "required": true,
+     "escalationURI": "https://review.example.org/case/job-437",
+     "reviewDeadline": 1798025400,
+     "deadlinePending": true
+    },
+    "consumeResult": {
+     "firstConsumption": false,
+     "consumed": false,
+     "error": "VerdictNotActionable"
+    }
+   },
+   "notes": "A PASS receipt presented at now >= validUntil is STALE, not PASS and not FAIL. The criteriaHash is still bound and correct."
+  },
+  {
+   "id": "V06",
+   "name": "ABSTAIN (conflict of interest) -> non-action with escalation and the criteria it declined; not FAIL",
+   "covers": [
+    "ABSTAIN",
+    "HOLD",
+    "escalation",
+    "criteriaHash required for ABSTAIN"
+   ],
+   "receipt": {
+    "requestId": "0x6c43e90a64942ca97f2e8275dc87801edad8e55ce85503b63c3d799f71fa7da3",
+    "attemptId": "0x01917fd6d52e451234fec4fa6df946d8a78d3cd316617a5bf0b82b83eb135dbc",
+    "targetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "subjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "deliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "verdict": 5,
+    "independence": 2,
+    "reasonCode": 9,
+    "observedAt": 1798023480,
+    "validUntil": 1798024200,
+    "evaluator": "0x3000000000000000000000000000000000000003",
+    "client": "0x1000000000000000000000000000000000000001",
+    "provider": "0x2000000000000000000000000000000000000002",
+    "evidenceRoot": "0x565d143eeb0e81fb35514bd969f923f4045d5cddd302f18c206d2b776f1c9521",
+    "escalationURI": "https://review.example.org/case/job-437",
+    "reviewDeadline": 1798110000,
+    "criteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec"
+   },
+   "context": {
+    "now": 1798023600,
+    "policy": {
+     "requireIndependentForAction": true
+    },
+    "expectedChainId": 8453,
+    "expectedTargetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "expectedSubjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "expectedDeliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "signer": "0x3000000000000000000000000000000000000003",
+    "state": {
+     "stored": false,
+     "consumed": false
+    },
+    "expectedCriteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec"
+   },
+   "expected": {
+    "digest": "0x1efe532a66cf6b1bb7b796517d69e2b9554d035c4165270f63a46f23bbc7e173",
+    "structuralValid": true,
+    "bindingValid": true,
+    "isIndependent": true,
+    "fresh": true,
+    "effectiveVerdict": "ABSTAIN",
+    "effectiveReasonCode": "CONFLICT_OF_INTEREST",
+    "disposition": "HOLD",
+    "actionAllowed": false,
+    "countsAsIndependentQualitySignal": false,
+    "escalation": {
+     "required": true,
+     "escalationURI": "https://review.example.org/case/job-437",
+     "reviewDeadline": 1798110000,
+     "deadlinePending": true
+    },
+    "consumeResult": {
+     "firstConsumption": false,
+     "consumed": false,
+     "error": "VerdictNotActionable"
+    }
+   },
+   "notes": "ABSTAIN MUST carry a non-zero criteriaHash: an abstention that does not name the question the evaluator declined to answer tells a reader very little."
+  },
+  {
+   "id": "V07",
+   "name": "HOLD (review window pending) -> stays non-action before and after deadline; zero criteriaHash allowed",
+   "covers": [
+    "HOLD",
+    "reviewDeadline",
+    "criteriaHash may be zero for HOLD"
+   ],
+   "receipt": {
+    "requestId": "0x6c43e90a64942ca97f2e8275dc87801edad8e55ce85503b63c3d799f71fa7da3",
+    "attemptId": "0x01917fd6d52e451234fec4fa6df946d8a78d3cd316617a5bf0b82b83eb135dbc",
+    "targetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "subjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "deliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "verdict": 6,
+    "independence": 2,
+    "reasonCode": 12,
+    "observedAt": 1798023480,
+    "validUntil": 1798030800,
+    "evaluator": "0x3000000000000000000000000000000000000003",
+    "client": "0x1000000000000000000000000000000000000001",
+    "provider": "0x2000000000000000000000000000000000000002",
+    "evidenceRoot": "0x565d143eeb0e81fb35514bd969f923f4045d5cddd302f18c206d2b776f1c9521",
+    "escalationURI": "https://review.example.org/case/job-437",
+    "reviewDeadline": 1798025400,
+    "criteriaHash": "0x0000000000000000000000000000000000000000000000000000000000000000"
+   },
+   "context": {
+    "now": 1798023600,
+    "policy": {
+     "requireIndependentForAction": true
+    },
+    "expectedChainId": 8453,
+    "expectedTargetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "expectedSubjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "expectedDeliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "signer": "0x3000000000000000000000000000000000000003",
+    "state": {
+     "stored": false,
+     "consumed": false
+    },
+    "expectedCriteriaHash": "0x0000000000000000000000000000000000000000000000000000000000000000"
+   },
+   "expected": {
+    "digest": "0x76e3d7e92b284b012d30ccf70819ba90ab353c6413efe0f53004a72ce0b9ec9a",
+    "structuralValid": true,
+    "bindingValid": true,
+    "isIndependent": true,
+    "fresh": true,
+    "effectiveVerdict": "HOLD",
+    "effectiveReasonCode": "AWAITING_REVIEW",
+    "disposition": "HOLD",
+    "actionAllowed": false,
+    "countsAsIndependentQualitySignal": false,
+    "escalation": {
+     "required": true,
+     "escalationURI": "https://review.example.org/case/job-437",
+     "reviewDeadline": 1798025400,
+     "deadlinePending": true
+    },
+    "consumeResult": {
+     "firstConsumption": false,
+     "consumed": false,
+     "error": "VerdictNotActionable"
+    },
+    "afterDeadline": {
+     "now": 1798025401,
+     "effectiveVerdict": "HOLD",
+     "disposition": "HOLD"
+    }
+   },
+   "notes": "HOLD may defer the question of criteria itself (for example to a reviewer), so criteriaHash may be 0. A passed reviewDeadline never becomes PASS."
+  },
+  {
+   "id": "V08",
+   "name": "Duplicate retry of the same requestId + attemptId -> cached result, no second execution",
+   "covers": [
+    "idempotency",
+    "requestId",
+    "attemptId",
+    "duplicate retry"
+   ],
+   "receipt": {
+    "requestId": "0x6c43e90a64942ca97f2e8275dc87801edad8e55ce85503b63c3d799f71fa7da3",
+    "attemptId": "0x01917fd6d52e451234fec4fa6df946d8a78d3cd316617a5bf0b82b83eb135dbc",
+    "targetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "subjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "deliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "verdict": 1,
+    "independence": 2,
+    "reasonCode": 1,
+    "observedAt": 1798023480,
+    "validUntil": 1798024200,
+    "evaluator": "0x3000000000000000000000000000000000000003",
+    "client": "0x1000000000000000000000000000000000000001",
+    "provider": "0x2000000000000000000000000000000000000002",
+    "evidenceRoot": "0x565d143eeb0e81fb35514bd969f923f4045d5cddd302f18c206d2b776f1c9521",
+    "escalationURI": "",
+    "reviewDeadline": 0,
+    "criteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec"
+   },
+   "context": {
+    "now": 1798023660,
+    "policy": {
+     "requireIndependentForAction": true
+    },
+    "expectedChainId": 8453,
+    "expectedTargetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "expectedSubjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "expectedDeliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "signer": "0x3000000000000000000000000000000000000003",
+    "state": {
+     "stored": true,
+     "storedDigest": "0x3f66192ecf34ec308dc53c715d66698b093a93c742a052e7b87df9ed27f85d6f",
+     "consumed": true,
+     "consumedAttemptId": "0x01917fd6d52e451234fec4fa6df946d8a78d3cd316617a5bf0b82b83eb135dbc",
+     "consumedDigest": "0x3f66192ecf34ec308dc53c715d66698b093a93c742a052e7b87df9ed27f85d6f"
+    },
+    "expectedCriteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec"
+   },
+   "expected": {
+    "digest": "0x3f66192ecf34ec308dc53c715d66698b093a93c742a052e7b87df9ed27f85d6f",
+    "structuralValid": true,
+    "bindingValid": true,
+    "isIndependent": true,
+    "fresh": true,
+    "effectiveVerdict": "PASS",
+    "effectiveReasonCode": "OK",
+    "disposition": "ALREADY_CONSUMED",
+    "actionAllowed": false,
+    "countsAsIndependentQualitySignal": false,
+    "recordResult": {
+     "idempotent": true,
+     "newEvent": false,
+     "error": null
+    },
+    "consumeResult": {
+     "input": {
+      "requestId": "0x6c43e90a64942ca97f2e8275dc87801edad8e55ce85503b63c3d799f71fa7da3",
+      "attemptId": "0x01917fd6d52e451234fec4fa6df946d8a78d3cd316617a5bf0b82b83eb135dbc",
+      "digest": "0x3f66192ecf34ec308dc53c715d66698b093a93c742a052e7b87df9ed27f85d6f"
+     },
+     "firstConsumption": false,
+     "consumed": true,
+     "secondExecution": false,
+     "error": null
+    }
+   },
+   "notes": "A retry after a timeout with the same requestId and attemptId returns the cached result. It MUST NOT dispatch a second time. This is the same rule as verification-core's order-adjustment-v1: an exact retry reuses a confirmed result."
+  },
+  {
+   "id": "V09",
+   "name": "Post-consumption: FAIL receipt for the already consumed attemptId -> AttemptConflict; consumed outcome unchanged",
+   "covers": [
+    "idempotency",
+    "attempt conflict",
+    "equivocation",
+    "consume call inputs",
+    "consumer label"
+   ],
+   "receipt": {
+    "requestId": "0x6c43e90a64942ca97f2e8275dc87801edad8e55ce85503b63c3d799f71fa7da3",
+    "attemptId": "0x01917fd6d52e451234fec4fa6df946d8a78d3cd316617a5bf0b82b83eb135dbc",
+    "targetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "subjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "deliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "verdict": 2,
+    "independence": 2,
+    "reasonCode": 3,
+    "observedAt": 1798023540,
+    "validUntil": 1798024200,
+    "evaluator": "0x3000000000000000000000000000000000000003",
+    "client": "0x1000000000000000000000000000000000000001",
+    "provider": "0x2000000000000000000000000000000000000002",
+    "evidenceRoot": "0x565d143eeb0e81fb35514bd969f923f4045d5cddd302f18c206d2b776f1c9521",
+    "escalationURI": "",
+    "reviewDeadline": 0,
+    "criteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec"
+   },
+   "context": {
+    "now": 1798023660,
+    "policy": {
+     "requireIndependentForAction": true
+    },
+    "expectedChainId": 8453,
+    "expectedTargetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "expectedSubjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "expectedDeliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "signer": "0x3000000000000000000000000000000000000003",
+    "state": {
+     "stored": true,
+     "storedDigest": "0x3f66192ecf34ec308dc53c715d66698b093a93c742a052e7b87df9ed27f85d6f",
+     "consumed": true,
+     "consumedAttemptId": "0x01917fd6d52e451234fec4fa6df946d8a78d3cd316617a5bf0b82b83eb135dbc",
+     "consumedDigest": "0x3f66192ecf34ec308dc53c715d66698b093a93c742a052e7b87df9ed27f85d6f"
+    },
+    "expectedCriteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec"
+   },
+   "expected": {
+    "digest": "0x8fe5bb82cbd215573106bfd555abdc0c328320c25e9cfd8a480393c207f39625",
+    "structuralValid": true,
+    "bindingValid": true,
+    "isIndependent": true,
+    "fresh": true,
+    "incomingVerdict": "FAIL",
+    "incomingDisposition": "REJECT",
+    "retainedRecord": {
+     "digest": "0x3f66192ecf34ec308dc53c715d66698b093a93c742a052e7b87df9ed27f85d6f",
+     "verdict": "PASS",
+     "effectiveVerdict": "PASS",
+     "consumed": true
+    },
+    "recordResult": {
+     "error": "AttemptConflict",
+     "existingDigest": "0x3f66192ecf34ec308dc53c715d66698b093a93c742a052e7b87df9ed27f85d6f",
+     "storedDigestUnchanged": true,
+     "newEvent": false
+    },
+    "consumerRecognizedConflict": false,
+    "conflictNote": "After consumption a later conflicting statement is evidence only: the registry stores nothing from the reverted call, and the consumed outcome MUST NOT change. Any conflict recognition is the consumer profile's own durable state.",
+    "disposition": "REJECT",
+    "actionAllowed": false,
+    "countsAsIndependentQualitySignal": false,
+    "consumeCalls": [
+     {
+      "input": {
+       "requestId": "0x6c43e90a64942ca97f2e8275dc87801edad8e55ce85503b63c3d799f71fa7da3",
+       "attemptId": "0x01917fd6d52e451234fec4fa6df946d8a78d3cd316617a5bf0b82b83eb135dbc",
+       "digest": "0x3f66192ecf34ec308dc53c715d66698b093a93c742a052e7b87df9ed27f85d6f"
+      },
+      "firstConsumption": false,
+      "consumed": true,
+      "error": null,
+      "note": "exact retry of the consumed (attemptId, digest): returns false, no state change"
+     },
+     {
+      "input": {
+       "requestId": "0x6c43e90a64942ca97f2e8275dc87801edad8e55ce85503b63c3d799f71fa7da3",
+       "attemptId": "0x01917fd6d52e451234fec4fa6df946d8a78d3cd316617a5bf0b82b83eb135dbc",
+       "digest": "0x8fe5bb82cbd215573106bfd555abdc0c328320c25e9cfd8a480393c207f39625"
+      },
+      "firstConsumption": false,
+      "consumed": true,
+      "error": "DigestMismatch",
+      "note": "same attempt, different digest: reverts with DigestMismatch (the stored-digest check runs before the consumed check)"
+     }
+    ],
+    "consumerLabel": "AlreadyConsumed is a consumer-level disposition label, not a registry error. This registry's errors for a consumed request are DigestMismatch (different digest) and RequestAlreadyConsumed (a different attempt after consumption); the exact retry returns false.",
+    "effectiveVerdict": null,
+    "effectiveReasonCode": null
+   },
+   "notes": "A different signed verdict under the same (requestId, attemptId) after consumption is equivocation; recordVerdict reverts with AttemptConflict and the first stored digest remains. Every consume call is stated with its explicit input digest, because the error or return value depends on it."
+  },
+  {
+   "id": "V10",
+   "name": "Replay of a valid receipt against another subject, deliverable, target or chain -> REJECT (no effective verdict)",
+   "covers": [
+    "EIP-712 binding",
+    "replay protection",
+    "subjectId",
+    "deliverableHash",
+    "chainId",
+    "REJECT is not a verdict"
+   ],
+   "receipt": {
+    "requestId": "0x6c43e90a64942ca97f2e8275dc87801edad8e55ce85503b63c3d799f71fa7da3",
+    "attemptId": "0x01917fd6d52e451234fec4fa6df946d8a78d3cd316617a5bf0b82b83eb135dbc",
+    "targetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "subjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "deliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "verdict": 1,
+    "independence": 2,
+    "reasonCode": 1,
+    "observedAt": 1798023480,
+    "validUntil": 1798024200,
+    "evaluator": "0x3000000000000000000000000000000000000003",
+    "client": "0x1000000000000000000000000000000000000001",
+    "provider": "0x2000000000000000000000000000000000000002",
+    "evidenceRoot": "0x565d143eeb0e81fb35514bd969f923f4045d5cddd302f18c206d2b776f1c9521",
+    "escalationURI": "",
+    "reviewDeadline": 0,
+    "criteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec"
+   },
+   "context": {
+    "now": 1798023660,
+    "policy": {
+     "requireIndependentForAction": true
+    },
+    "expectedChainId": 8453,
+    "expectedTargetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "expectedSubjectId": "0x415ccb91a36db15a6d7c0622bdd3bdea44627b8568043b3670047893cb47bf4e",
+    "expectedDeliverableHash": "0x8bfc914a9337e12d89fdfc92247b4ddfeaa518a7a74f743c56d8eae18bd67955",
+    "signer": "0x3000000000000000000000000000000000000003",
+    "state": {
+     "stored": false,
+     "consumed": false
+    },
+    "replayAttempts": [
+     {
+      "change": "subjectId",
+      "value": "0x415ccb91a36db15a6d7c0622bdd3bdea44627b8568043b3670047893cb47bf4e",
+      "error": "BindingMismatch"
+     },
+     {
+      "change": "deliverableHash",
+      "value": "0x8bfc914a9337e12d89fdfc92247b4ddfeaa518a7a74f743c56d8eae18bd67955",
+      "error": "BindingMismatch"
+     },
+     {
+      "change": "chainId",
+      "value": 10,
+      "error": "DomainChainMismatch"
+     },
+     {
+      "change": "targetContract",
+      "value": "0x000000000000000000000000000000000000beef",
+      "error": "BindingMismatch"
+     }
+    ],
+    "expectedCriteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec"
+   },
+   "expected": {
+    "digest": "0x3f66192ecf34ec308dc53c715d66698b093a93c742a052e7b87df9ed27f85d6f",
+    "structuralValid": true,
+    "bindingValid": false,
+    "isIndependent": true,
+    "fresh": true,
+    "effectiveVerdict": null,
+    "effectiveReasonCode": null,
+    "rejectionReason": "BindingMismatch",
+    "disposition": "REJECT",
+    "actionAllowed": false,
+    "countsAsIndependentQualitySignal": false,
+    "recordResult": {
+     "error": "BindingMismatch",
+     "signerRecovered": false,
+     "stored": false
+    },
+    "consumerNote": "A rejected input carries no effective verdict. A consumer MAY wait for a receipt that matches its expected binding."
+   },
+   "notes": "Because chainId (EIP-712 domain), targetContract, subjectId, deliverableHash and criteriaHash are all signed, the receipt cannot be replayed on another job, escrow or chain. A binding failure is not UNKNOWN (absence of evidence); it is REJECT with no effective verdict."
+  },
+  {
+   "id": "V11",
+   "name": "Same deliverable and evidence, two different criteria: PASS bound to criteria A and FAIL bound to criteria B are both valid",
+   "covers": [
+    "criteriaHash",
+    "criteria binding",
+    "two honest evaluators",
+    "same deliverable and evidence"
+   ],
+   "receipt": {
+    "requestId": "0x6c43e90a64942ca97f2e8275dc87801edad8e55ce85503b63c3d799f71fa7da3",
+    "attemptId": "0x01917fd6d52e451234fec4fa6df946d8a78d3cd316617a5bf0b82b83eb135dbc",
+    "targetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "subjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "deliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "verdict": 2,
+    "independence": 2,
+    "reasonCode": 2,
+    "observedAt": 1798023480,
+    "validUntil": 1798024200,
+    "evaluator": "0x3000000000000000000000000000000000000003",
+    "client": "0x1000000000000000000000000000000000000001",
+    "provider": "0x2000000000000000000000000000000000000002",
+    "evidenceRoot": "0x565d143eeb0e81fb35514bd969f923f4045d5cddd302f18c206d2b776f1c9521",
+    "escalationURI": "",
+    "reviewDeadline": 0,
+    "criteriaHash": "0xf2fa10a883ecf5a1935ffcd5a62cf78e2b56c83bfb735020e19fdbcbdb6e26a7"
+   },
+   "context": {
+    "now": 1798023600,
+    "policy": {
+     "requireIndependentForAction": true
+    },
+    "expectedChainId": 8453,
+    "expectedTargetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "expectedSubjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "expectedDeliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "signer": "0x3000000000000000000000000000000000000003",
+    "state": {
+     "stored": false,
+     "consumed": false
+    },
+    "expectedCriteriaHash": "0xf2fa10a883ecf5a1935ffcd5a62cf78e2b56c83bfb735020e19fdbcbdb6e26a7"
+   },
+   "expected": {
+    "digest": "0xe3f5dc5b8222450bd166701fe0f9bcc4867f93699140da04ddcf3edab4a06aa3",
+    "structuralValid": true,
+    "bindingValid": true,
+    "isIndependent": true,
+    "fresh": true,
+    "effectiveVerdict": "FAIL",
+    "effectiveReasonCode": "MISMATCH",
+    "disposition": "BLOCK",
+    "actionAllowed": false,
+    "countsAsIndependentQualitySignal": false,
+    "escalation": null,
+    "consumeResult": {
+     "firstConsumption": false,
+     "consumed": false,
+     "error": "VerdictNotActionable"
+    },
+    "pairedReceipt": {
+     "receipt": {
+      "requestId": "0x6c43e90a64942ca97f2e8275dc87801edad8e55ce85503b63c3d799f71fa7da3",
+      "attemptId": "0x01917fd6d52e451234fec4fa6df946d8a78d3cd316617a5bf0b82b83eb135dbc",
+      "targetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+      "subjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+      "deliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+      "verdict": 1,
+      "independence": 2,
+      "reasonCode": 1,
+      "observedAt": 1798023480,
+      "validUntil": 1798024200,
+      "evaluator": "0x3000000000000000000000000000000000000003",
+      "client": "0x1000000000000000000000000000000000000001",
+      "provider": "0x2000000000000000000000000000000000000002",
+      "evidenceRoot": "0x565d143eeb0e81fb35514bd969f923f4045d5cddd302f18c206d2b776f1c9521",
+      "escalationURI": "",
+      "reviewDeadline": 0,
+      "criteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec"
+     },
+     "expected": {
+      "digest": "0x3f66192ecf34ec308dc53c715d66698b093a93c742a052e7b87df9ed27f85d6f",
+      "bindingValid": true,
+      "structuralValid": true,
+      "isIndependent": true,
+      "effectiveVerdict": "PASS",
+      "disposition": "EXECUTE",
+      "actionAllowed": true,
+      "contextPatch": {
+       "expectedCriteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec"
+      }
+     }
+    }
+   },
+   "notes": "Two evaluators can sign PASS and FAIL over the same deliverable and evidence and both be right about different criteria. Because each receipt binds its own criteriaHash, neither is a conflict: a consumer decides which criteria it expects (for example the ERC-8183 job description hash). Here the consumer expects criteria B, so the FAIL bound to B binds, and the PASS bound to A would bind to a policy that expects criteria A."
+  },
+  {
+   "id": "V12",
+   "name": "criteriaHash differs from the consumer's expected criteria -> REJECT (binding mismatch, no effective verdict)",
+   "covers": [
+    "criteriaHash",
+    "binding mismatch",
+    "REJECT is not a verdict",
+    "same class as V10"
+   ],
+   "receipt": {
+    "requestId": "0x6c43e90a64942ca97f2e8275dc87801edad8e55ce85503b63c3d799f71fa7da3",
+    "attemptId": "0x01917fd6d52e451234fec4fa6df946d8a78d3cd316617a5bf0b82b83eb135dbc",
+    "targetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "subjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "deliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "verdict": 1,
+    "independence": 2,
+    "reasonCode": 1,
+    "observedAt": 1798023480,
+    "validUntil": 1798024200,
+    "evaluator": "0x3000000000000000000000000000000000000003",
+    "client": "0x1000000000000000000000000000000000000001",
+    "provider": "0x2000000000000000000000000000000000000002",
+    "evidenceRoot": "0x565d143eeb0e81fb35514bd969f923f4045d5cddd302f18c206d2b776f1c9521",
+    "escalationURI": "",
+    "reviewDeadline": 0,
+    "criteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec"
+   },
+   "context": {
+    "now": 1798023600,
+    "policy": {
+     "requireIndependentForAction": true
+    },
+    "expectedChainId": 8453,
+    "expectedTargetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "expectedSubjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "expectedDeliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "signer": "0x3000000000000000000000000000000000000003",
+    "state": {
+     "stored": false,
+     "consumed": false
+    },
+    "expectedCriteriaHash": "0xf2fa10a883ecf5a1935ffcd5a62cf78e2b56c83bfb735020e19fdbcbdb6e26a7"
+   },
+   "expected": {
+    "digest": "0x3f66192ecf34ec308dc53c715d66698b093a93c742a052e7b87df9ed27f85d6f",
+    "structuralValid": true,
+    "bindingValid": false,
+    "isIndependent": true,
+    "fresh": true,
+    "effectiveVerdict": null,
+    "effectiveReasonCode": null,
+    "rejectionReason": "BindingMismatch",
+    "rejectedField": "criteriaHash",
+    "disposition": "REJECT",
+    "actionAllowed": false,
+    "countsAsIndependentQualitySignal": false,
+    "recordResult": {
+     "error": "BindingMismatch",
+     "signerRecovered": false,
+     "stored": false
+    },
+    "consumerNote": "A rejected input carries no effective verdict. A consumer MAY wait for a receipt that binds the criteria it expects."
+   },
+   "notes": "A valid PASS receipt bound to criteria A, presented to a consumer whose policy expects criteria B. Like deliverableHash in V10, the mismatch rejects the receipt; it is not an evaluator-signed UNKNOWN. A consumer may wait for a matching receipt."
+  },
+  {
+   "id": "V13",
+   "name": "Pre-consumption conflict: FAIL receipt for a stored, unconsumed PASS under the same attemptId -> AttemptConflict; stored PASS stays actionable",
+   "covers": [
+    "attempt conflict",
+    "pre-consumption",
+    "registry-only behavior",
+    "consumer conflict recognition"
+   ],
+   "receipt": {
+    "requestId": "0x6c43e90a64942ca97f2e8275dc87801edad8e55ce85503b63c3d799f71fa7da3",
+    "attemptId": "0x01917fd6d52e451234fec4fa6df946d8a78d3cd316617a5bf0b82b83eb135dbc",
+    "targetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "subjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "deliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "verdict": 2,
+    "independence": 2,
+    "reasonCode": 3,
+    "observedAt": 1798023540,
+    "validUntil": 1798024200,
+    "evaluator": "0x3000000000000000000000000000000000000003",
+    "client": "0x1000000000000000000000000000000000000001",
+    "provider": "0x2000000000000000000000000000000000000002",
+    "evidenceRoot": "0x565d143eeb0e81fb35514bd969f923f4045d5cddd302f18c206d2b776f1c9521",
+    "escalationURI": "",
+    "reviewDeadline": 0,
+    "criteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec"
+   },
+   "context": {
+    "now": 1798023660,
+    "policy": {
+     "requireIndependentForAction": true
+    },
+    "expectedChainId": 8453,
+    "expectedTargetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "expectedSubjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "expectedDeliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "signer": "0x3000000000000000000000000000000000000003",
+    "state": {
+     "stored": true,
+     "storedDigest": "0x3f66192ecf34ec308dc53c715d66698b093a93c742a052e7b87df9ed27f85d6f",
+     "consumed": false
+    },
+    "expectedCriteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec"
+   },
+   "expected": {
+    "digest": "0x8fe5bb82cbd215573106bfd555abdc0c328320c25e9cfd8a480393c207f39625",
+    "structuralValid": true,
+    "bindingValid": true,
+    "isIndependent": true,
+    "fresh": true,
+    "incomingVerdict": "FAIL",
+    "incomingDisposition": "REJECT",
+    "retainedRecord": {
+     "digest": "0x3f66192ecf34ec308dc53c715d66698b093a93c742a052e7b87df9ed27f85d6f",
+     "verdict": "PASS",
+     "effectiveVerdict": "PASS",
+     "consumed": false,
+     "actionable": true
+    },
+    "recordResult": {
+     "error": "AttemptConflict",
+     "existingDigest": "0x3f66192ecf34ec308dc53c715d66698b093a93c742a052e7b87df9ed27f85d6f",
+     "storedDigestUnchanged": true,
+     "newEvent": false
+    },
+    "consumerRecognizedConflict": false,
+    "conflictNote": "AttemptConflict reverts and persists nothing. The base registry does not treat the conflicting submission as a recognized conflict and does not suspend the earlier PASS. A consumer profile that recognizes verified conflicts records its own durable hold before settlement.",
+    "disposition": "REJECT",
+    "actionAllowed": false,
+    "countsAsIndependentQualitySignal": false,
+    "effectiveVerdict": null,
+    "effectiveReasonCode": null,
+    "retainedConsumeResult": {
+     "input": {
+      "requestId": "0x6c43e90a64942ca97f2e8275dc87801edad8e55ce85503b63c3d799f71fa7da3",
+      "attemptId": "0x01917fd6d52e451234fec4fa6df946d8a78d3cd316617a5bf0b82b83eb135dbc",
+      "digest": "0x3f66192ecf34ec308dc53c715d66698b093a93c742a052e7b87df9ed27f85d6f"
+     },
+     "firstConsumption": true,
+     "consumed": true,
+     "error": null
+    }
+   },
+   "notes": "The counterpart Raul proposed for V09: before consumption, the conflicting receipt is rejected (AttemptConflict) and the original PASS remains actionable. Recognizing that a conflict has occurred, and suspending release, is consumer-policy work (companion profile, case P17/P18)."
+  },
+  {
+   "id": "V14",
+   "name": "Negative independence vector: evaluator == client with independence = INDEPENDENT -> rejected (InvalidIndependence), not stored",
+   "covers": [
+    "independence",
+    "negative vector",
+    "address predicate",
+    "structural validity"
+   ],
+   "receipt": {
+    "requestId": "0x6c43e90a64942ca97f2e8275dc87801edad8e55ce85503b63c3d799f71fa7da3",
+    "attemptId": "0x01917fd6d52e451234fec4fa6df946d8a78d3cd316617a5bf0b82b83eb135dbc",
+    "targetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "subjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "deliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "verdict": 1,
+    "independence": 2,
+    "reasonCode": 1,
+    "observedAt": 1798023480,
+    "validUntil": 1798024200,
+    "evaluator": "0x1000000000000000000000000000000000000001",
+    "client": "0x1000000000000000000000000000000000000001",
+    "provider": "0x2000000000000000000000000000000000000002",
+    "evidenceRoot": "0x565d143eeb0e81fb35514bd969f923f4045d5cddd302f18c206d2b776f1c9521",
+    "escalationURI": "",
+    "reviewDeadline": 0,
+    "criteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec"
+   },
+   "context": {
+    "now": 1798023600,
+    "policy": {
+     "requireIndependentForAction": true
+    },
+    "expectedChainId": 8453,
+    "expectedTargetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "expectedSubjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "expectedDeliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "signer": "0x1000000000000000000000000000000000000001",
+    "state": {
+     "stored": false,
+     "consumed": false
+    },
+    "expectedCriteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec"
+   },
+   "expected": {
+    "digest": "0x7d57a6e5c9d6f3111fd7c102123b73b07f1af163877b163c11bd58490a050630",
+    "structuralValid": false,
+    "structuralError": "InvalidIndependence",
+    "isIndependent": false,
+    "bindingValid": true,
+    "fresh": true,
+    "effectiveVerdict": null,
+    "effectiveReasonCode": null,
+    "disposition": "REJECT",
+    "actionAllowed": false,
+    "countsAsIndependentQualitySignal": false,
+    "recordResult": {
+     "error": "InvalidIndependence",
+     "stored": false,
+     "newEvent": false
+    },
+    "consumerNote": "A receipt that fails structural validity MUST be rejected and MUST NOT be stored as a verdict."
+   },
+   "notes": "The negative vector Baby Blue Viper asked for (post 9): the address test is derived by any reader, and a receipt cannot claim INDEPENDENT while its own addresses say otherwise."
+  },
+  {
+   "id": "V15",
+   "name": "Distinct addresses with SELF_REPORTED -> valid, not counted as independent",
+   "covers": [
+    "SELF_REPORTED",
+    "signed disclosure",
+    "independence narrow meaning"
+   ],
+   "receipt": {
+    "requestId": "0x6c43e90a64942ca97f2e8275dc87801edad8e55ce85503b63c3d799f71fa7da3",
+    "attemptId": "0x01917fd6d52e451234fec4fa6df946d8a78d3cd316617a5bf0b82b83eb135dbc",
+    "targetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "subjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "deliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "verdict": 1,
+    "independence": 1,
+    "reasonCode": 1,
+    "observedAt": 1798023480,
+    "validUntil": 1798024200,
+    "evaluator": "0x3000000000000000000000000000000000000003",
+    "client": "0x1000000000000000000000000000000000000001",
+    "provider": "0x2000000000000000000000000000000000000002",
+    "evidenceRoot": "0x565d143eeb0e81fb35514bd969f923f4045d5cddd302f18c206d2b776f1c9521",
+    "escalationURI": "",
+    "reviewDeadline": 0,
+    "criteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec"
+   },
+   "context": {
+    "now": 1798023600,
+    "policy": {
+     "requireIndependentForAction": false
+    },
+    "expectedChainId": 8453,
+    "expectedTargetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "expectedSubjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "expectedDeliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "signer": "0x3000000000000000000000000000000000000003",
+    "state": {
+     "stored": false,
+     "consumed": false
+    },
+    "expectedCriteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec"
+   },
+   "expected": {
+    "digest": "0xf5a8fe063baad5576f1212cb168d97f431846331b5294ffc76234f5ad7070b07",
+    "structuralValid": true,
+    "bindingValid": true,
+    "isIndependent": true,
+    "fresh": true,
+    "effectiveVerdict": "PASS",
+    "effectiveReasonCode": "OK",
+    "disposition": "EXECUTE",
+    "actionAllowed": true,
+    "countsAsIndependentQualitySignal": false,
+    "escalation": null,
+    "consumeResult": {
+     "firstConsumption": true,
+     "consumed": true
+    },
+    "alternativePolicyOutcome": {
+     "policy": {
+      "requireIndependentForAction": true
+     },
+     "disposition": "HOLD",
+     "actionAllowed": false,
+     "reasonCode": "INDEPENDENCE_REQUIRED",
+     "countsAsIndependentQualitySignal": false
+    }
+   },
+   "notes": "The claim the addresses cannot make: two distinct addresses can share an operator or an affiliate. The signed SELF_REPORTED disclosure stays valid under a permissive policy and is never counted as independent. The address predicate isIndependent() is true; independence is not thereby established."
+  },
+  {
+   "id": "V16",
+   "name": "ABSTAIN with criteriaHash = 0 -> structurally invalid (InvalidBinding); an abstention must name its question",
+   "covers": [
+    "criteriaHash required for ABSTAIN",
+    "structural validity",
+    "InvalidBinding"
+   ],
+   "receipt": {
+    "requestId": "0x6c43e90a64942ca97f2e8275dc87801edad8e55ce85503b63c3d799f71fa7da3",
+    "attemptId": "0x01917fd6d52e451234fec4fa6df946d8a78d3cd316617a5bf0b82b83eb135dbc",
+    "targetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "subjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "deliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "verdict": 5,
+    "independence": 2,
+    "reasonCode": 9,
+    "observedAt": 1798023480,
+    "validUntil": 1798024200,
+    "evaluator": "0x3000000000000000000000000000000000000003",
+    "client": "0x1000000000000000000000000000000000000001",
+    "provider": "0x2000000000000000000000000000000000000002",
+    "evidenceRoot": "0x565d143eeb0e81fb35514bd969f923f4045d5cddd302f18c206d2b776f1c9521",
+    "escalationURI": "https://review.example.org/case/job-437",
+    "reviewDeadline": 1798110000,
+    "criteriaHash": "0x0000000000000000000000000000000000000000000000000000000000000000"
+   },
+   "context": {
+    "now": 1798023600,
+    "policy": {
+     "requireIndependentForAction": true
+    },
+    "expectedChainId": 8453,
+    "expectedTargetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "expectedSubjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "expectedDeliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "signer": "0x3000000000000000000000000000000000000003",
+    "state": {
+     "stored": false,
+     "consumed": false
+    },
+    "expectedCriteriaHash": "0x0000000000000000000000000000000000000000000000000000000000000000"
+   },
+   "expected": {
+    "digest": "0x28d0852eaf400c72401870ed111d950a70999df20ce53e81e803b9e66d60d2cd",
+    "structuralValid": false,
+    "structuralError": "InvalidBinding",
+    "isIndependent": true,
+    "bindingValid": true,
+    "fresh": true,
+    "effectiveVerdict": null,
+    "effectiveReasonCode": null,
+    "disposition": "REJECT",
+    "actionAllowed": false,
+    "countsAsIndependentQualitySignal": false,
+    "recordResult": {
+     "error": "InvalidBinding",
+     "stored": false,
+     "newEvent": false
+    },
+    "consumerNote": "A receipt that fails structural validity MUST be rejected and MUST NOT be stored as a verdict."
+   },
+   "notes": "criteriaHash is required (non-zero) for PASS, FAIL and ABSTAIN. An abstention that does not name the question it declined to answer cannot be checked by a later reader. UNKNOWN and HOLD may carry 0 (V04, V07)."
+  },
+  {
+   "id": "V17",
+   "name": "NOT_YET_OBSERVED: observedAt later than the consumer's first-seen time -> UNKNOWN, not current (negative test)",
+   "covers": [
+    "first-seen time",
+    "NOT_YET_OBSERVED",
+    "negative test",
+    "observedAt is the evaluator's claim"
+   ],
+   "receipt": {
+    "requestId": "0x6c43e90a64942ca97f2e8275dc87801edad8e55ce85503b63c3d799f71fa7da3",
+    "attemptId": "0x01917fd6d52e451234fec4fa6df946d8a78d3cd316617a5bf0b82b83eb135dbc",
+    "targetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "subjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "deliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "verdict": 1,
+    "independence": 2,
+    "reasonCode": 1,
+    "observedAt": 1798023480,
+    "validUntil": 1798024200,
+    "evaluator": "0x3000000000000000000000000000000000000003",
+    "client": "0x1000000000000000000000000000000000000001",
+    "provider": "0x2000000000000000000000000000000000000002",
+    "evidenceRoot": "0x565d143eeb0e81fb35514bd969f923f4045d5cddd302f18c206d2b776f1c9521",
+    "escalationURI": "",
+    "reviewDeadline": 0,
+    "criteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec"
+   },
+   "context": {
+    "now": 1798023600,
+    "policy": {
+     "requireIndependentForAction": true
+    },
+    "expectedChainId": 8453,
+    "expectedTargetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "expectedSubjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "expectedDeliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "signer": "0x3000000000000000000000000000000000000003",
+    "state": {
+     "stored": false,
+     "consumed": false
+    },
+    "expectedCriteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec",
+    "firstSeenAt": 1798023200
+   },
+   "expected": {
+    "digest": "0x3f66192ecf34ec308dc53c715d66698b093a93c742a052e7b87df9ed27f85d6f",
+    "structuralValid": true,
+    "bindingValid": true,
+    "isIndependent": true,
+    "fresh": false,
+    "effectiveVerdict": "UNKNOWN",
+    "effectiveReasonCode": "NOT_YET_OBSERVED",
+    "disposition": "HOLD",
+    "actionAllowed": false,
+    "countsAsIndependentQualitySignal": false,
+    "escalation": null,
+    "consumeResult": {
+     "firstConsumption": false,
+     "consumed": false,
+     "error": "VerdictNotActionable"
+    },
+    "observationTime": {
+     "observedAtIsEvaluatorClaim": true,
+     "decisionTimeEstablished": false,
+     "signingTimeUpperBound": 1798023200,
+     "signingTimeUpperBoundSource": "consumerFirstSeen",
+     "observedAtAfterFirstSeen": true
+    }
+   },
+   "notes": "The same PASS receipt as V01, fresh by now alone (observedAt 1798023480 <= now 1798023600 < validUntil 1798024200). The consumer recorded the signed receipt digest in its intake log at firstSeenAt 1798023200, before the receipt's observedAt. A receipt whose observedAt is later than the consumer's first-seen time is not yet observed: the effective verdict is UNKNOWN (NOT_YET_OBSERVED), disposition HOLD, and it must not be treated as current. This is the negative test promised in #30939 post 7."
+  },
+  {
+   "id": "V18",
+   "name": "After-the-fact receipt with an earlier observedAt (first seen later) -> does not establish the time of the decision (negative test)",
+   "covers": [
+    "observedAt is the evaluator's claim",
+    "first-seen time",
+    "negative test",
+    "non-action verdict time"
+   ],
+   "receipt": {
+    "requestId": "0x6c43e90a64942ca97f2e8275dc87801edad8e55ce85503b63c3d799f71fa7da3",
+    "attemptId": "0x01917fd6d52e451234fec4fa6df946d8a78d3cd316617a5bf0b82b83eb135dbc",
+    "targetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "subjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "deliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "verdict": 5,
+    "independence": 2,
+    "reasonCode": 9,
+    "observedAt": 1798016400,
+    "validUntil": 1798024200,
+    "evaluator": "0x3000000000000000000000000000000000000003",
+    "client": "0x1000000000000000000000000000000000000001",
+    "provider": "0x2000000000000000000000000000000000000002",
+    "evidenceRoot": "0x565d143eeb0e81fb35514bd969f923f4045d5cddd302f18c206d2b776f1c9521",
+    "escalationURI": "https://review.example.org/case/job-437",
+    "reviewDeadline": 1798110000,
+    "criteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec"
+   },
+   "context": {
+    "now": 1798023600,
+    "policy": {
+     "requireIndependentForAction": true
+    },
+    "expectedChainId": 8453,
+    "expectedTargetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "expectedSubjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "expectedDeliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "signer": "0x3000000000000000000000000000000000000003",
+    "state": {
+     "stored": false,
+     "consumed": false
+    },
+    "expectedCriteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec",
+    "firstSeenAt": 1798023600
+   },
+   "expected": {
+    "digest": "0xa5629ab5c8c08bd614a5fe2ccb4504cdc547280d88a7754d2a780b46333ed394",
+    "structuralValid": true,
+    "bindingValid": true,
+    "isIndependent": true,
+    "fresh": true,
+    "effectiveVerdict": "ABSTAIN",
+    "effectiveReasonCode": "CONFLICT_OF_INTEREST",
+    "disposition": "HOLD",
+    "actionAllowed": false,
+    "countsAsIndependentQualitySignal": false,
+    "escalation": {
+     "required": true,
+     "escalationURI": "https://review.example.org/case/job-437",
+     "reviewDeadline": 1798110000,
+     "deadlinePending": true
+    },
+    "consumeResult": {
+     "firstConsumption": false,
+     "consumed": false,
+     "error": "VerdictNotActionable"
+    },
+    "observationTime": {
+     "observedAtIsEvaluatorClaim": true,
+     "decisionTimeEstablished": false,
+     "signingTimeUpperBound": 1798023600,
+     "signingTimeUpperBoundSource": "consumerFirstSeen",
+     "observedAtAfterFirstSeen": false
+    },
+    "consumerNote": "observedAt is the evaluator's claim. A receipt signed after the fact with an earlier observedAt does not establish the time of the decision; the consumer's first-seen time is only an upper bound on when the signature existed."
+   },
+   "notes": "The same ABSTAIN as V06, re-dated: observedAt 1798016400 (two hours earlier), first seen by the consumer at 1798023600 (now). The evaluator holding the key could have signed it today and claimed yesterday (the shape of the Altrudev revocation case R10: signed after the action, dated before). The verdict stays ABSTAIN -> HOLD, but observedAt must not be read as the time the decision was made; the first-seen time is an upper bound on when the signature existed, not that the observation happened at observedAt. This is the negative test promised in #30939 post 7."
+  }
+ ]
+}

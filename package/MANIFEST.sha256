@@ -1,0 +1,7 @@
+461d699d5ee62d149482fad44a815bd03f7516b0082c14368d28f4d299afa031  ./README.md
+0d68f8f74c92b18db6442955ca2bdb1dff8cc0edf803a62e4c9ab2ccdbfdfc39  ./contracts/IVerifiableAbstention.sol
+4868c9aff11fcd126b3b6aa05ae89510b1ae53a97cbec6027a9ee81168a53350  ./contracts/ReferenceVerdictRegistry.sol
+11d6d65bf09779578808b3942cc070e479fb60a2c1cef7cc2f09ebce385f4753  ./draft-proposed-addendum-scope.md
+3f45c097c2ef3b205c497e531bf882ce9b55d0e8e46ad24d7849366fcc70a442  ./erc-xxxx.md
+9500ff2ebaf3849f77159b888b3da7a4dda4e69f9e105227a6a3565aa92a5e62  ./test-vectors/verdict-vectors.json
+21577831260271d0f7524bf20a4582823203b847b7c1d0e5e1c35a576a2130a5  ./test-vectors/verify-vectors.py
