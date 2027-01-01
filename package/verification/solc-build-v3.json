@@ -1,0 +1,11 @@
+{
+  "version": "Version: 0.8.24+commit.e11b9ed9.Linux.g++",
+  "optimizer": {
+    "enabled": true,
+    "runs": 200
+  },
+  "evm": "shanghai",
+  "diagnostics": [],
+  "registryRuntimeTemplateBytes": 9011,
+  "templateSha256": "e4908b424001661172b4d1090db78efc50d3aab0f90d571c53dad67e46392bb8"
+}

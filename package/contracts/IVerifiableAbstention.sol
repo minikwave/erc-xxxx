@@ -40,6 +40,19 @@ interface IVerifiableAbstention {
         INDEPENDENT    // 2: evaluator reports no conflict and is distinct from client, provider and zero
     }
 
+    /// @notice Whether the observation point that the named evidence rule allows is
+    ///         final or still reversible (v3, biubrave #30939 post 19).
+    /// @dev Signed claim by the evaluator; the text of the evidence rule defines what
+    ///      FINAL means for that evidence class. It is not proof of finality, and a
+    ///      REVERSIBLE observation is never FAIL. Under a consumer policy with
+    ///      requireFinalObservation = true, a PASS with a REVERSIBLE observation is
+    ///      HOLD (OBSERVATION_NOT_FINAL).
+    enum ObservationFinality {
+        UNSPECIFIED, // 0: not stated (MUST NOT be used on PASS or FAIL)
+        REVERSIBLE,  // 1: provisional observation point (in-flight claim, unfinalized inclusion)
+        FINAL        // 2: final at the observation point the named rule allows
+    }
+
     // ---------------------------------------------------------------------
     // VerdictReceipt (EIP-712 struct)
     // ---------------------------------------------------------------------
@@ -62,6 +75,24 @@ interface IVerifiableAbstention {
         bytes32 evidenceRoot;      // commitment to evidence refs; 0 = none
         string escalationURI;      // optional review pointer for non-action verdicts
         uint64 reviewDeadline;     // optional unix seconds; 0 = no deadline
+        bytes32 evidenceRuleHash;  // keccak256(UTF-8 of the evidence-rule identifier); 0 = not stated (v3)
+        ObservationFinality observationFinality; // uint8 in the EIP-712 type string (v3)
+    }
+
+    /// @notice Signed independence statement by a party other than the evaluator
+    ///         (v3). Verified by the consumer under policy.independenceRequirement =
+    ///         attestation-required against policy.trustedAttesters; the verdict
+    ///         registry does not store or verify it.
+    struct IndependenceAttestation {
+        bytes32 requestId;        // logical action request the attestation is about
+        address targetContract;   // contract where the verdict is consumed
+        bytes32 subjectId;        // job / order / payment id
+        address evaluator;        // evaluator whose independence is attested
+        address client;
+        address provider;
+        address attester;         // signer; in policy.trustedAttesters and != evaluator
+        uint64  attestedAt;       // unix seconds when the attester signed
+        uint64  validUntil;       // exclusive end of validity; MUST be > attestedAt
     }
 
     // ---------------------------------------------------------------------
@@ -113,7 +144,9 @@ interface IVerifiableAbstention {
     ///      ERC-1271 when the evaluator is a contract), the chain id and
     ///      targetContract binding, structural rules, and that
     ///      `receipt.independence` agrees with the addresses.
-    ///      A PASS, FAIL or ABSTAIN receipt MUST have a non-zero criteriaHash.
+    ///      A PASS, FAIL or ABSTAIN receipt MUST have a non-zero criteriaHash. A PASS
+    ///      or FAIL receipt MUST have a non-zero evidenceRuleHash and an
+    ///      observationFinality other than UNSPECIFIED (v3).
     ///      Re-recording the same (requestId, attemptId) with the same digest is
     ///      an idempotent no-op returning the stored digest; a different digest
     ///      under the same attemptId MUST revert with AttemptConflict.
@@ -166,7 +199,10 @@ interface IVerifiableAbstention {
     ///      is the verdict a consumer MUST use at this timestamp.
     ///      `requireIndependentForAction` gates on the signed independence
     ///      disclosure (distinct addresses, no self-reported conflict); it is
-    ///      not proof of independent evaluation.
+    ///      not proof of independent evaluation. It is the on-chain form of the
+    ///      consumer policy value independenceRequirement = signed-disclosure-only;
+    ///      attestation-required (IndependenceAttestation) and requireFinalObservation
+    ///      are consumer-side policy applied above the registry (v3).
     function isActionable(
         VerdictReceipt calldata receipt
     ) external view returns (bool actionable, uint8 effectiveVerdict, uint8 reasonCode);
@@ -185,9 +221,16 @@ interface IVerifiableAbstention {
 // EIP-712 constants (file level so importing files can reuse them)
 // -------------------------------------------------------------------------
 
-/// @dev EIP-712 type hash of VerdictReceipt (v2: 17 fields, includes criteriaHash).
+/// @dev EIP-712 type hash of VerdictReceipt (v3: 19 fields, appends evidenceRuleHash
+///      and observationFinality after reviewDeadline).
 bytes32 constant VERDICT_RECEIPT_TYPEHASH = keccak256(
-    "VerdictReceipt(bytes32 requestId,bytes32 attemptId,address targetContract,bytes32 subjectId,bytes32 deliverableHash,bytes32 criteriaHash,uint8 verdict,uint8 independence,uint8 reasonCode,uint64 observedAt,uint64 validUntil,address evaluator,address client,address provider,bytes32 evidenceRoot,string escalationURI,uint64 reviewDeadline)"
+    "VerdictReceipt(bytes32 requestId,bytes32 attemptId,address targetContract,bytes32 subjectId,bytes32 deliverableHash,bytes32 criteriaHash,uint8 verdict,uint8 independence,uint8 reasonCode,uint64 observedAt,uint64 validUntil,address evaluator,address client,address provider,bytes32 evidenceRoot,string escalationURI,uint64 reviewDeadline,bytes32 evidenceRuleHash,uint8 observationFinality)"
+);
+
+/// @dev EIP-712 type hash of IndependenceAttestation (v3). Same domain as
+///      VerdictReceipt (name VerifiableAbstention, version 1, chainId, verifyingContract).
+bytes32 constant INDEPENDENCE_ATTESTATION_TYPEHASH = keccak256(
+    "IndependenceAttestation(bytes32 requestId,address targetContract,bytes32 subjectId,address evaluator,address client,address provider,address attester,uint64 attestedAt,uint64 validUntil)"
 );
 
 /// @dev EIP-712 domain type hash.
@@ -202,7 +245,7 @@ bytes32 constant VERIFIABLE_ABSTENTION_DOMAIN_NAME_HASH = keccak256("VerifiableA
 bytes32 constant VERIFIABLE_ABSTENTION_DOMAIN_VERSION_HASH = keccak256("1");
 
 // -------------------------------------------------------------------------
-// Reason codes (uint8). 0..15 are fixed by this ERC; 16..254 are
+// Reason codes (uint8). 0..16 are fixed by this ERC; 17..254 are
 // implementation-defined; 255 is OTHER. A reason code never changes the
 // meaning of a verdict.
 // -------------------------------------------------------------------------
@@ -224,5 +267,6 @@ library VerdictReason {
     uint8 internal constant CHALLENGE_WINDOW = 13;
     uint8 internal constant AWAITING_OBSERVATION = 14;
     uint8 internal constant INDEPENDENCE_REQUIRED = 15;
+    uint8 internal constant OBSERVATION_NOT_FINAL = 16; // consumer-side denial of a REVERSIBLE PASS under requireFinalObservation
     uint8 internal constant OTHER = 255;
 }

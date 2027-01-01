@@ -105,7 +105,9 @@ contract ReferenceVerdictRegistry is IVerifiableAbstention {
             r.provider,
             r.evidenceRoot,
             keccak256(bytes(r.escalationURI)),
-            r.reviewDeadline
+            r.reviewDeadline,
+            r.evidenceRuleHash,
+            uint8(r.observationFinality)
         );
     }
 
@@ -261,6 +263,17 @@ contract ReferenceVerdictRegistry is IVerifiableAbstention {
             && r.evidenceRoot == bytes32(0)
         ) {
             revert EvidenceRequired();
+        }
+
+        // v3: a verdict that asserts an observation names the evidence rule that
+        // produced it and whether its observation point is final or reversible.
+        // Like criteriaHash, a missing value is a structural binding failure.
+        if (
+            (r.verdict == Verdict.PASS || r.verdict == Verdict.FAIL)
+            && (r.evidenceRuleHash == bytes32(0)
+                || r.observationFinality == ObservationFinality.UNSPECIFIED)
+        ) {
+            revert InvalidBinding();
         }
         if (r.verdict == Verdict.PASS && r.validUntil <= r.observedAt) {
             revert InvalidFreshness(r.observedAt, r.validUntil);

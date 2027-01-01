@@ -1,0 +1,16 @@
+OK   verifier TYPE_STRING == doc
+OK   verifier ATTESTATION_TYPE_STRING == doc
+OK   contract contains doc typeString
+OK   contract contains attestation typeString
+OK   doc typeHash == keccak256(typeString) 0x8311fa47...
+OK   doc attestation typeHash == 0x3f3a1bfa...
+OK   fieldCount 19
+OK   every receipt has the 19 fields in type-string order (38/38)
+OK   vectors are V01..V38 in order (38)
+OK   policy.independenceRequirement values are in POLICY_VALUES: attestation-required,none,signed-disclosure-only
+OK   signature-carrying vectors == V19,V20,V29,V30 (4)
+OK   four clock vectors share one digest and one signature
+OK   signedPassFixture signature is 65 bytes
+OK   four clock vectors share one receipt (only context.now changes)
+OK   reason code 16 OBSERVATION_NOT_FINAL in verifier and contract
+ALL OK
