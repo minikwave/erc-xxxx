@@ -1,0 +1,32 @@
+# run: python3 tools/consistency-check-v3.1.py
+# python: Python 3.12.16
+# date: 2027-01-01T10:21:58Z
+OK   verifier TYPE_STRING == doc
+OK   verifier ATTESTATION_TYPE_STRING == doc
+OK   contract contains doc typeString
+OK   contract contains attestation typeString
+OK   spec contains doc typeString
+OK   doc typeHash == keccak256(typeString) 0x8311fa47...
+OK   doc attestation typeHash == 0x3f3a1bfa...
+OK   fieldCount 19
+OK   every receipt has the 19 fields in type-string order (51/51)
+OK   vectors are V01..V51 in order (51)
+OK   policy.independenceRequirement values are in POLICY_VALUES: attestation-required,none,signed-disclosure-only
+OK   signature-carrying vectors == V19,V20,V29,V30,V39..V43 (9)
+OK   four clock vectors share one digest and one signature
+OK   signedPassFixture signature is 65 bytes
+OK   four clock vectors share one receipt (only context.now changes)
+OK   attestation-carrying vectors == V32..V35,V37,V44..V51 (13)
+OK   verifier ATTESTATION_REASONS == spec attestationCheck.reason table (9, in order)
+OK   spec attestationCheck.reason table has 9 rows
+OK   every attestationCheck.reason used is one of the nine fixed labels
+OK   spec names the REJECT reason InvalidSignature
+OK   spec Test Cases cite the 51-vector v3.1 file
+OK   spec Test Cases table has a row for each of V39..V51
+OK   spec states the numeric reasonCode table (0-16) is unchanged
+OK   spec Acknowledgements / Test Cases credit babyblueviper1 commit 83d4972 and the extra-vectors.json SHA-256
+OK   spec states the scope limits of V39-V51
+OK   conformanceVectors.mapping V39..V51 -> X01..X13
+OK   V39..V51 source blocks carry the BBV commit and SHA-256
+OK   reason code 16 OBSERVATION_NOT_FINAL in verifier and contract
+ALL OK

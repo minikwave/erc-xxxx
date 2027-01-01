@@ -24,6 +24,8 @@ contract ContractEvaluatorFixture {
 contract ReceiptTest {
     Vm constant vm=Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
     uint256 constant TEST_KEY=0x8183;
+    uint256 constant OTHER_KEY=0x8184; // a second synthetic key: never the evaluator of `sample`
+    uint256 constant SECP256K1_N=0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141;
     Registry reg;
     address examiner;
     function setUp() public {
@@ -261,5 +263,48 @@ contract ReceiptTest {
         require(VerdictReason.OBSERVATION_NOT_FINAL==16);
         require(INDEPENDENCE_ATTESTATION_TYPEHASH==keccak256("IndependenceAttestation(bytes32 requestId,address targetContract,bytes32 subjectId,address evaluator,address client,address provider,address attester,uint64 attestedAt,uint64 validUntil)"));
         require(VERDICT_RECEIPT_TYPEHASH==keccak256("VerdictReceipt(bytes32 requestId,bytes32 attemptId,address targetContract,bytes32 subjectId,bytes32 deliverableHash,bytes32 criteriaHash,uint8 verdict,uint8 independence,uint8 reasonCode,uint64 observedAt,uint64 validUntil,address evaluator,address client,address provider,bytes32 evidenceRoot,string escalationURI,uint64 reviewDeadline,bytes32 evidenceRuleHash,uint8 observationFinality)"));
+    }
+    function test_19_signature_by_another_key_is_InvalidSignature_X04() public {
+        // X04 (vector V42): a receipt signed by a key that is not its evaluator must revert
+        // InvalidSignature(recovered, expected) and must not be stored.
+        I.VerdictReceipt memory a=sample(1,I.Verdict.PASS);
+        bytes32 d=reg.verdictDigest(a);
+        address other=vm.addr(OTHER_KEY);
+        require(other!=examiner && other!=address(0));
+        (uint8 v,bytes32 r,bytes32 s)=vm.sign(OTHER_KEY,d);
+        require(ecrecover(d,v,r,s)==other,"other key must sign this digest");
+        bytes memory otherSig=abi.encodePacked(r,s,v);
+        try reg.recordVerdict(a,otherSig) returns(bytes32){revert("expected InvalidSignature");}
+        catch(bytes memory data){
+            require(keccak256(data)==keccak256(abi.encodeWithSelector(I.InvalidSignature.selector,other,examiner)),"InvalidSignature(recovered, expected)");
+        }
+        try reg.getVerdict(a.requestId,a.attemptId) returns(I.VerdictReceipt memory,bytes32,bool){revert("must not be stored");}
+        catch(bytes memory data){require(bytes4(data)==I.VerdictNotFound.selector,"not stored");}
+        // positive control: the evaluator's own low-s signature for the same receipt is accepted.
+        require(put(a)==d);
+        examine(a,true,I.Verdict.PASS,1);
+    }
+    function test_20_evaluator_high_s_signature_is_InvalidSignature_X05() public {
+        // X05 (vector V43): the evaluator's own signature in its high-s form (s' = n - s, v flipped).
+        // ecrecover of the high-s form returns the evaluator as well, so the low-s rule (s <= n/2)
+        // is a separate check: _recover returns address(0) and recordVerdict reverts
+        // InvalidSignature(address(0), evaluator).
+        I.VerdictReceipt memory a=sample(1,I.Verdict.PASS);
+        bytes32 d=reg.verdictDigest(a);
+        (uint8 v,bytes32 r,bytes32 s)=vm.sign(TEST_KEY,d);
+        bytes32 highS=bytes32(SECP256K1_N-uint256(s));
+        uint8 flipped=v==27?28:27;
+        require(uint256(highS)>SECP256K1_N/2,"not high-s");
+        require(ecrecover(d,flipped,r,highS)==examiner,"high-s form recovers to the same evaluator");
+        bytes memory highSig=abi.encodePacked(r,highS,flipped);
+        try reg.recordVerdict(a,highSig) returns(bytes32){revert("expected InvalidSignature");}
+        catch(bytes memory data){
+            require(keccak256(data)==keccak256(abi.encodeWithSelector(I.InvalidSignature.selector,address(0),examiner)),"InvalidSignature(address(0), evaluator)");
+        }
+        try reg.getVerdict(a.requestId,a.attemptId) returns(I.VerdictReceipt memory,bytes32,bool){revert("must not be stored");}
+        catch(bytes memory data){require(bytes4(data)==I.VerdictNotFound.selector,"not stored");}
+        // positive control: the same receipt with the low-s signature is accepted.
+        require(put(a)==d);
+        examine(a,true,I.Verdict.PASS,1);
     }
 }

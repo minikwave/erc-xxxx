@@ -1,0 +1,28 @@
+Compiling 3 files with Solc 0.8.24
+Solc 0.8.24 finished in 795.42ms
+Compiler run successful!
+
+Ran 20 tests for test/Receipt.t.sol:ReceiptTest
+[PASS] test_01_fresh_PASS_and_exact_retry() (gas: 472124)
+[PASS] test_02_self_report_policy() (gas: 2640875)
+[PASS] test_03_all_five_non_PASS_codes() (gas: 1869780)
+[PASS] test_04_observedAt_inclusive_and_validUntil_exclusive() (gas: 397697)
+[PASS] test_05_review_deadline_still_HOLD() (gas: 398668)
+[PASS] test_06_V09_post_consumption_different_call_results() (gas: 473026)
+[PASS] test_07_same_attempt_conflict_before_consumption_registry_only() (gas: 474488)
+[PASS] test_08_later_HOLD_no_implicit_supersession_registry_only() (gas: 813076)
+[PASS] test_09_consumed_scope_two_recorded_attempts() (gas: 800791)
+[PASS] test_10_ERC1271_recognized_fixture() (gas: 566733)
+[PASS] test_11_atomic_step_rollback_and_retry() (gas: 519141)
+[PASS] test_12_criteriaHash_required_for_PASS_FAIL_ABSTAIN() (gas: 742395)
+[PASS] test_13_INDEPENDENT_with_non_distinct_evaluator_rejected() (gas: 29235)
+[PASS] test_14_SELF_REPORTED_with_distinct_addresses_valid_not_independent() (gas: 2641842)
+[PASS] test_15_criteriaHash_is_signed_v2() (gas: 1115157)
+[PASS] test_16_evidenceRule_and_finality_required_for_PASS_FAIL() (gas: 419389)
+[PASS] test_17_evidenceRuleHash_and_finality_are_signed_v3() (gas: 421908)
+[PASS] test_18_v3_constants() (gas: 207)
+[PASS] test_19_signature_by_another_key_is_InvalidSignature_X04() (gas: 401830)
+[PASS] test_20_evaluator_high_s_signature_is_InvalidSignature_X05() (gas: 397980)
+Suite result: ok. 20 passed; 0 failed; 0 skipped; finished in 40.52ms (72.31ms CPU time)
+
+Ran 1 test suite in 52.53ms (40.52ms CPU time): 20 tests passed, 0 failed, 0 skipped (20 total tests)

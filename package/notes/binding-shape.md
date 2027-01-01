@@ -1,4 +1,4 @@
-# Binding shape 결정 메모 — evidenceRuleHash · observationFinality (v3 초안 패키지)
+# Binding shape 결정 메모 — evidenceRuleHash · observationFinality (v3.1 초안 패키지)
 
 ## 1. 질문 (#30939 post #19, biubrave, 2026-12-31)
 

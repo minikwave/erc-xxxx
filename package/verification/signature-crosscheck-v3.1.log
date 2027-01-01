@@ -1,0 +1,28 @@
+# run: python3 tools/verify-v3.1-signatures.py
+# python: Python 3.12.16; eth_account 0.14.0; eth_utils 6.0.0; eth_keys 0.8.0
+# date: 2027-01-01T10:21:58Z
+V19: receipt digest 0x3f9cc73e1bbedf040d1f0e4353eafd4838967733cfe877c4ca4e02d79405a9ae recovers to 0x7564105e977516c53be337314c7e53838967bdac (evaluator ok, low-s)
+V20: receipt digest 0x3f9cc73e1bbedf040d1f0e4353eafd4838967733cfe877c4ca4e02d79405a9ae recovers to 0x7564105e977516c53be337314c7e53838967bdac (evaluator ok, low-s)
+V29: receipt digest 0x3f9cc73e1bbedf040d1f0e4353eafd4838967733cfe877c4ca4e02d79405a9ae recovers to 0x7564105e977516c53be337314c7e53838967bdac (evaluator ok, low-s)
+V30: receipt digest 0x3f9cc73e1bbedf040d1f0e4353eafd4838967733cfe877c4ca4e02d79405a9ae recovers to 0x7564105e977516c53be337314c7e53838967bdac (evaluator ok, low-s)
+V32: attestation digest 0xc452f4c070e4f8b485eb29da60f26ed5bda1beceb6211bbf459122755fc00cf7 recovers to 0x19e7e376e7c213b7e7e7e46cc70a5dd086daff2a (attester ok, low-s)
+V33: attestation digest 0x22aef98a85775622c9947aad57827b7774f1ae2b3bdb583237d9905dc5afc0f8 recovers to 0x19e7e376e7c213b7e7e7e46cc70a5dd086daff2a (attester ok, low-s)
+V34: attestation digest 0xc2de49473782457c37b108fc6a495b5a7eb09e5f2900fc54654409f5a3c14305 recovers to 0x1563915e194d8cfba1943570603f7606a3115508 (attester ok, low-s)
+V35: attestation digest 0x9e1f35519f2b5e3385f9b42805cb88d69898b9664d7e6e0082fe46c50ce173a2 recovers to 0x19e7e376e7c213b7e7e7e46cc70a5dd086daff2a (attester ok, low-s)
+V37: attestation digest 0x107a5827c4bb2a005af792c4e6038420479125087cc481dab5273462029187b0 recovers to 0x5cbdd86a2fa8dc4bddd8a8f69dba48572eec07fb (attester ok, low-s)
+V39: receipt digest 0xe9d5df88c345d3ebe0680edf6042fb7f5b04129474a9f6bc77edd8e1307facce recovers to 0x7564105e977516c53be337314c7e53838967bdac (evaluator ok, low-s)
+V40: receipt digest 0x442e4895a6b6d4b958aac3eabbc4ea663e00ec3ae317bc78fc3602ee95c35825 recovers to 0x7564105e977516c53be337314c7e53838967bdac (evaluator ok, low-s)
+V41: receipt digest 0xe7ad5aad5e9973599c17a2c69f542d71f8c7a6030be53b204f60eeda098a66a9 recovers to 0x7564105e977516c53be337314c7e53838967bdac (evaluator ok, low-s)
+V42: NEGATIVE (wrong signer) rejected: recovers to 0x1563915e194d8cfba1943570603f7606a3115508, not evaluator 0x7564105e977516c53be337314c7e53838967bdac
+V43: NEGATIVE (high-s) rejected before recovery (s > n/2)
+V44: NEGATIVE (wrong signer) attestation rejected: recovers to 0x1563915e194d8cfba1943570603f7606a3115508, not attester 0x19e7e376e7c213b7e7e7e46cc70a5dd086daff2a
+V45: NEGATIVE (high-s) attestation rejected before recovery (s > n/2)
+V46: attestation digest 0xca477231f28af8e7d8fd714267cb6275122dcd0d476d2a10f54a0a62c391be2c recovers to 0x19e7e376e7c213b7e7e7e46cc70a5dd086daff2a (attester ok, low-s)
+V47: attestation digest 0x5311a94a60a4f97b99bb073500cb3884e8895191c7a0cdd73ce00428d5545904 recovers to 0x19e7e376e7c213b7e7e7e46cc70a5dd086daff2a (attester ok, low-s)
+V48: attestation digest 0xdef2bfb5fb6fa05aeeb37d01cf65ab63e1efe5444be535d0a32874f5109b065f recovers to 0x19e7e376e7c213b7e7e7e46cc70a5dd086daff2a (attester ok, low-s)
+V49: attestation digest 0x7b88fbe21039db014e3d362d23029753ccb67214336bc6cfa2675ad0bb27f439 recovers to 0x19e7e376e7c213b7e7e7e46cc70a5dd086daff2a (attester ok, low-s)
+V50: attestation digest 0xd9742e2b4e39288c7bef80dfd5ab692652c7ac2cdbf57439f9b67145805ac241 recovers to 0x19e7e376e7c213b7e7e7e46cc70a5dd086daff2a (attester ok, low-s)
+V51: attestation digest 0x3cc7cb00ef866ab0bb8088a26d892e802e45c8224b073f7d4664584d6da4dacc recovers to 0x19e7e376e7c213b7e7e7e46cc70a5dd086daff2a (attester ok, low-s)
+signedPassFixture: digest 0x3f9cc73e1bbedf040d1f0e4353eafd4838967733cfe877c4ca4e02d79405a9ae recovers to 0x7564105e977516c53be337314c7e53838967bdac (evaluator ok, low-s; private key derives to the same address)
+vectors: 51; receipt signatures verified: 7 (positive), negative receipt fixtures rejected: 2 of 2; attestations: 13, signatures verified: 11 (positive), negative attestation fixtures rejected: 2 of 2
+OK: independent EIP-712 recomputation matches every digest; every positive signature is low-s and recovers to its named signer (receipt -> evaluator, attestation -> attester); the four negative signature fixtures are rejected for the expected reason (wrong signer / high-s)
