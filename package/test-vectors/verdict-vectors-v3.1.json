@@ -1,9 +1,9 @@
 {
  "standard": "ERC-XXXX: Verifiable Abstention and Evidence Binding",
- "version": "3.0.0-draft",
+ "version": "3.1.0-draft",
  "date": "2027-01-01",
- "status": "DRAFT - ERC-XXXX v3 draft package (2027-01-01)",
- "description": "38 deterministic decision vectors for the v3 VerdictReceipt (19 fields: adds evidenceRuleHash and observationFinality), the explicit consumer independence policy (none / signed-disclosure-only / attestation-required), the IndependenceAttestation statement, the finality gate and the fail-closed decision rules of ERC-XXXX. V01-V18 are rebuilt from the v2 set with new digests; V19-V30 are the time-window and structural-witness set announced in topic #30939 post 18 (V19, V20, V29, V30: four clock contexts of one signed PASS fixture; V21-V28: eight structural witnesses from Pavlo Tvardovskyi's witnesses.json); V31-V38 are new in v3.",
+ "status": "v3.1.0-draft - published draft package (2027-01-01); delta over v3.0.0-draft commit 5a521d4a99f38bd46f20d13e0b138cff66229c12",
+ "description": "51 deterministic decision vectors for the v3 VerdictReceipt (19 fields: adds evidenceRuleHash and observationFinality), the explicit consumer independence policy (none / signed-disclosure-only / attestation-required), the IndependenceAttestation statement, the finality gate and the fail-closed decision rules of ERC-XXXX. V01-V18 are rebuilt from the v2 set with new digests; V19-V30 are the time-window and structural-witness set announced in topic #30939 post 18 (V19, V20, V29, V30: four clock contexts of one signed PASS fixture; V21-V28: eight structural witnesses from Pavlo Tvardovskyi's witnesses.json); V31-V38 are new in v3.0.0-draft; V39-V51 are the thirteen extra inputs X01-X13 of the Baby Blue Viper conformance checker (commit 83d4972, extra-vectors.json SHA-256 83c25b72...03ec2e): the evidence-rule and finality structural negatives, the receipt signature negatives (wrong signer, high-s), the attestation signature negatives, the attestation binding fields and the not-yet-valid window.",
  "domain": {
   "name": "VerifiableAbstention",
   "version": "1",
@@ -113,6 +113,53 @@
    "V27": "s5_validUntil",
    "V28": "s7_unspecified"
   }
+ },
+ "conformanceVectors": {
+  "source": "Baby Blue Viper (@babyblueviper1) conformance checker, babyblueviper1/invinoveritas commit 83d4972f77b7a69670546e581aea7efaaf2e963b, examples/verifiable-abstention-conformance-20270101/extra-vectors.json (38,692 bytes, SHA-256 83c25b7246136dcbd50181ce5fff3ac3c799816bee9877cf2bfe7256a903ec2e), posted in topic #30939 post #22 (2027-01-01)",
+  "scopeNote": "V39-V51 are the thirteen extra inputs X01-X13 of the Baby Blue Viper conformance checker, one per rule the checker had not yet noticed. The 41 rules that checker switches off one at a time are that checker's off-chain rule set, not the full list of requirements of this draft; across all 51 inputs the checker notices 41/41. The thirteen inputs do not exercise the ERC-1271 contract-signer path or the two Solidity contracts. The registry verifies only the receipt and does not verify attestations: an IndependenceAttestation is checked consumer-side.",
+  "mapping": {
+   "V39": "X01",
+   "V40": "X02",
+   "V41": "X03",
+   "V42": "X04",
+   "V43": "X05",
+   "V44": "X06",
+   "V45": "X07",
+   "V46": "X08",
+   "V47": "X09",
+   "V48": "X10",
+   "V49": "X11",
+   "V50": "X12",
+   "V51": "X13"
+  },
+  "rules": {
+   "V39": "s5_rule",
+   "V40": "s5_finality",
+   "V41": "s5_range",
+   "V42": "sig_signer",
+   "V43": "sig_low_s",
+   "V44": "a2_signer",
+   "V45": "a2_low_s",
+   "V46": "a3_requestId",
+   "V47": "a3_targetContract",
+   "V48": "a3_evaluator",
+   "V49": "a3_client",
+   "V50": "a3_provider",
+   "V51": "a4_not_yet"
+  }
+ },
+ "signatureNegatives": {
+  "description": "Signature-carrying vectors whose signature must fail. A receipt signature is checked in consumer step 2 (disposition REJECT, rejectionReason InvalidSignature); an attestation signature is checked inside attestationCheck (HOLD, INDEPENDENCE_REQUIRED (15), ATTESTATION_SIGNATURE_INVALID). Every other signature in this file is a valid low-s ECDSA signature by its named signer.",
+  "receipt": {
+   "V42": "wrong_signer",
+   "V43": "high_s"
+  },
+  "attestation": {
+   "V44": "wrong_signer",
+   "V45": "high_s"
+  },
+  "expectedRejectionReason": "InvalidSignature",
+  "expectedAttestationReason": "ATTESTATION_SIGNATURE_INVALID"
  },
  "criteriaHashEncoding": {
   "definition": "criteriaHash = keccak256(UTF-8 bytes of the criteria preimage). The bytes are hashed exactly as written: no Unicode normalization, no trimming, no added newline.",
@@ -3172,6 +3219,1086 @@
     "consumerNote": "A receipt whose evidence rule is x402-settlement/amount-only-v1 is not the claim a consumer that accepts only x402-settlement/authorization-v1 asked for. Like criteriaHash in V12, the mismatch rejects the input; it carries no effective verdict."
    },
    "notes": "Biubrave's boundBy distinction as a binding field: evidence for the same transfer read under amount-only (exact amount and recipient only) is a weaker claim than under authorization (plus a unique EIP-3009 AuthorizationUsed event from the sender in the same transaction). A consumer that fixes the accepted rule compares evidenceRuleHash and rejects a mismatch (same class as V12). The synthetic job fields are shared with V01; only attemptId and evidenceRuleHash differ."
+  },
+  {
+   "id": "V39",
+   "name": "PASS with evidenceRuleHash = 0 -> REJECT (InvalidBinding)",
+   "covers": [
+    "structural validity",
+    "evidenceRuleHash required for PASS and FAIL",
+    "InvalidBinding"
+   ],
+   "rule": "s5_rule",
+   "source": {
+    "vector": "X01",
+    "repository": "babyblueviper1/invinoveritas",
+    "commit": "83d4972f77b7a69670546e581aea7efaaf2e963b",
+    "path": "examples/verifiable-abstention-conformance-20270101/extra-vectors.json",
+    "sha256": "83c25b7246136dcbd50181ce5fff3ac3c799816bee9877cf2bfe7256a903ec2e"
+   },
+   "receipt": {
+    "requestId": "0x6c43e90a64942ca97f2e8275dc87801edad8e55ce85503b63c3d799f71fa7da3",
+    "attemptId": "0x01917fd6d52e451234fec4fa6df946d8a78d3cd316617a5bf0b82b83eb135dbc",
+    "targetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "subjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "deliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "criteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec",
+    "verdict": 1,
+    "independence": 2,
+    "reasonCode": 1,
+    "observedAt": 1798023480,
+    "validUntil": 1798024200,
+    "evaluator": "0x7564105E977516C53bE337314c7E53838967bDaC",
+    "client": "0x1000000000000000000000000000000000000001",
+    "provider": "0x2000000000000000000000000000000000000002",
+    "evidenceRoot": "0x565d143eeb0e81fb35514bd969f923f4045d5cddd302f18c206d2b776f1c9521",
+    "escalationURI": "",
+    "reviewDeadline": 0,
+    "evidenceRuleHash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+    "observationFinality": 2
+   },
+   "context": {
+    "now": 1798023480,
+    "policy": {
+     "independenceRequirement": "signed-disclosure-only",
+     "requireFinalObservation": false
+    },
+    "expectedChainId": 8453,
+    "expectedTargetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "expectedSubjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "expectedDeliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "expectedCriteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec",
+    "signer": "0x7564105E977516C53bE337314c7E53838967bDaC",
+    "state": {
+     "stored": false,
+     "consumed": false
+    }
+   },
+   "signature": "0xfd34366489bb24fb5cdfb969c601d96d68f4ba30d7ec67da5572018c8f6a122c461d5cefb7f2659ae3b44c346da88c4d93dba7742dd5be53410bc0647d3b74da01",
+   "expected": {
+    "digest": "0xe9d5df88c345d3ebe0680edf6042fb7f5b04129474a9f6bc77edd8e1307facce",
+    "disposition": "REJECT",
+    "actionAllowed": false,
+    "effectiveVerdict": null,
+    "effectiveReasonCode": null,
+    "countsAsIndependentQualitySignal": false,
+    "structuralValid": false,
+    "bindingValid": true,
+    "structuralError": "InvalidBinding",
+    "isIndependent": true,
+    "fresh": true
+   },
+   "notes": "Same signed PASS receipt as V29 with evidenceRuleHash set to 0. The signature is a valid low-s signature by the evaluator, and the binding is intact; the receipt is rejected by the structural rule that a PASS names the evidence rule that produced its observation (InvalidBinding, no effective verdict)."
+  },
+  {
+   "id": "V40",
+   "name": "PASS with observationFinality = UNSPECIFIED (0) -> REJECT (InvalidBinding)",
+   "covers": [
+    "structural validity",
+    "observationFinality required for PASS and FAIL",
+    "InvalidBinding"
+   ],
+   "rule": "s5_finality",
+   "source": {
+    "vector": "X02",
+    "repository": "babyblueviper1/invinoveritas",
+    "commit": "83d4972f77b7a69670546e581aea7efaaf2e963b",
+    "path": "examples/verifiable-abstention-conformance-20270101/extra-vectors.json",
+    "sha256": "83c25b7246136dcbd50181ce5fff3ac3c799816bee9877cf2bfe7256a903ec2e"
+   },
+   "receipt": {
+    "requestId": "0x6c43e90a64942ca97f2e8275dc87801edad8e55ce85503b63c3d799f71fa7da3",
+    "attemptId": "0x01917fd6d52e451234fec4fa6df946d8a78d3cd316617a5bf0b82b83eb135dbc",
+    "targetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "subjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "deliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "criteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec",
+    "verdict": 1,
+    "independence": 2,
+    "reasonCode": 1,
+    "observedAt": 1798023480,
+    "validUntil": 1798024200,
+    "evaluator": "0x7564105E977516C53bE337314c7E53838967bDaC",
+    "client": "0x1000000000000000000000000000000000000001",
+    "provider": "0x2000000000000000000000000000000000000002",
+    "evidenceRoot": "0x565d143eeb0e81fb35514bd969f923f4045d5cddd302f18c206d2b776f1c9521",
+    "escalationURI": "",
+    "reviewDeadline": 0,
+    "evidenceRuleHash": "0x4645f515b7e0ce31dc3f9a192ee2799260a11b56a3cb041aa239863544c5cd0d",
+    "observationFinality": 0
+   },
+   "context": {
+    "now": 1798023480,
+    "policy": {
+     "independenceRequirement": "signed-disclosure-only",
+     "requireFinalObservation": false
+    },
+    "expectedChainId": 8453,
+    "expectedTargetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "expectedSubjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "expectedDeliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "expectedCriteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec",
+    "signer": "0x7564105E977516C53bE337314c7E53838967bDaC",
+    "state": {
+     "stored": false,
+     "consumed": false
+    }
+   },
+   "signature": "0x94137d578aa4665723f9eb4c93c28f0605c895d9ac7c5d45c67ad5be0adcf947719ab46f3d8b7074df2de0d26285396f6218a03370858641e742aaa0b70a8eae00",
+   "expected": {
+    "digest": "0x442e4895a6b6d4b958aac3eabbc4ea663e00ec3ae317bc78fc3602ee95c35825",
+    "disposition": "REJECT",
+    "actionAllowed": false,
+    "effectiveVerdict": null,
+    "effectiveReasonCode": null,
+    "countsAsIndependentQualitySignal": false,
+    "structuralValid": false,
+    "bindingValid": true,
+    "structuralError": "InvalidBinding",
+    "isIndependent": true,
+    "fresh": true
+   },
+   "notes": "Same signed PASS receipt with observationFinality = UNSPECIFIED (0). A PASS states whether its observation point is final or reversible; UNSPECIFIED is a structural InvalidBinding, not a verdict."
+  },
+  {
+   "id": "V41",
+   "name": "PASS with observationFinality = 3 (out of range) -> REJECT (InvalidBinding)",
+   "covers": [
+    "structural validity",
+    "observationFinality range 0-2",
+    "InvalidBinding"
+   ],
+   "rule": "s5_range",
+   "source": {
+    "vector": "X03",
+    "repository": "babyblueviper1/invinoveritas",
+    "commit": "83d4972f77b7a69670546e581aea7efaaf2e963b",
+    "path": "examples/verifiable-abstention-conformance-20270101/extra-vectors.json",
+    "sha256": "83c25b7246136dcbd50181ce5fff3ac3c799816bee9877cf2bfe7256a903ec2e"
+   },
+   "receipt": {
+    "requestId": "0x6c43e90a64942ca97f2e8275dc87801edad8e55ce85503b63c3d799f71fa7da3",
+    "attemptId": "0x01917fd6d52e451234fec4fa6df946d8a78d3cd316617a5bf0b82b83eb135dbc",
+    "targetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "subjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "deliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "criteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec",
+    "verdict": 1,
+    "independence": 2,
+    "reasonCode": 1,
+    "observedAt": 1798023480,
+    "validUntil": 1798024200,
+    "evaluator": "0x7564105E977516C53bE337314c7E53838967bDaC",
+    "client": "0x1000000000000000000000000000000000000001",
+    "provider": "0x2000000000000000000000000000000000000002",
+    "evidenceRoot": "0x565d143eeb0e81fb35514bd969f923f4045d5cddd302f18c206d2b776f1c9521",
+    "escalationURI": "",
+    "reviewDeadline": 0,
+    "evidenceRuleHash": "0x4645f515b7e0ce31dc3f9a192ee2799260a11b56a3cb041aa239863544c5cd0d",
+    "observationFinality": 3
+   },
+   "context": {
+    "now": 1798023480,
+    "policy": {
+     "independenceRequirement": "signed-disclosure-only",
+     "requireFinalObservation": false
+    },
+    "expectedChainId": 8453,
+    "expectedTargetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "expectedSubjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "expectedDeliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "expectedCriteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec",
+    "signer": "0x7564105E977516C53bE337314c7E53838967bDaC",
+    "state": {
+     "stored": false,
+     "consumed": false
+    }
+   },
+   "signature": "0x1a6185d5b60469f1e73bb190c4167bd2e27471ae573ba8a85bc36906b29698c138ef219404f7de35f86486b765081da814a592a6bb1d87cb750c7a891e3288ea00",
+   "expected": {
+    "digest": "0xe7ad5aad5e9973599c17a2c69f542d71f8c7a6030be53b204f60eeda098a66a9",
+    "disposition": "REJECT",
+    "actionAllowed": false,
+    "effectiveVerdict": null,
+    "effectiveReasonCode": null,
+    "countsAsIndependentQualitySignal": false,
+    "structuralValid": false,
+    "bindingValid": true,
+    "structuralError": "InvalidBinding",
+    "isIndependent": true,
+    "fresh": true
+   },
+   "notes": "Same signed PASS receipt with observationFinality = 3, outside the defined range 0-2. A Solidity enum field rejects it at ABI decoding; the model rule returns InvalidBinding."
+  },
+  {
+   "id": "V42",
+   "name": "Receipt signed by a key that is not its evaluator -> REJECT (InvalidSignature)",
+   "covers": [
+    "signature",
+    "wrong signer",
+    "InvalidSignature"
+   ],
+   "rule": "sig_signer",
+   "source": {
+    "vector": "X04",
+    "repository": "babyblueviper1/invinoveritas",
+    "commit": "83d4972f77b7a69670546e581aea7efaaf2e963b",
+    "path": "examples/verifiable-abstention-conformance-20270101/extra-vectors.json",
+    "sha256": "83c25b7246136dcbd50181ce5fff3ac3c799816bee9877cf2bfe7256a903ec2e"
+   },
+   "receipt": {
+    "requestId": "0x6c43e90a64942ca97f2e8275dc87801edad8e55ce85503b63c3d799f71fa7da3",
+    "attemptId": "0x01917fd6d52e451234fec4fa6df946d8a78d3cd316617a5bf0b82b83eb135dbc",
+    "targetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "subjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "deliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "criteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec",
+    "verdict": 1,
+    "independence": 2,
+    "reasonCode": 1,
+    "observedAt": 1798023480,
+    "validUntil": 1798024200,
+    "evaluator": "0x7564105E977516C53bE337314c7E53838967bDaC",
+    "client": "0x1000000000000000000000000000000000000001",
+    "provider": "0x2000000000000000000000000000000000000002",
+    "evidenceRoot": "0x565d143eeb0e81fb35514bd969f923f4045d5cddd302f18c206d2b776f1c9521",
+    "escalationURI": "",
+    "reviewDeadline": 0,
+    "evidenceRuleHash": "0x4645f515b7e0ce31dc3f9a192ee2799260a11b56a3cb041aa239863544c5cd0d",
+    "observationFinality": 2
+   },
+   "context": {
+    "now": 1798023480,
+    "policy": {
+     "independenceRequirement": "signed-disclosure-only",
+     "requireFinalObservation": false
+    },
+    "expectedChainId": 8453,
+    "expectedTargetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "expectedSubjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "expectedDeliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "expectedCriteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec",
+    "signer": "0x7564105E977516C53bE337314c7E53838967bDaC",
+    "state": {
+     "stored": false,
+     "consumed": false
+    }
+   },
+   "signature": "0xda13c93b572c4b496d1c6a93dcb02714937ef965e58617b75a50b95278908a4b43ccd333b4618b3db7cd1303993da053d4520a82f885f88512cc94044223d21300",
+   "expected": {
+    "digest": "0x3f9cc73e1bbedf040d1f0e4353eafd4838967733cfe877c4ca4e02d79405a9ae",
+    "disposition": "REJECT",
+    "actionAllowed": false,
+    "effectiveVerdict": null,
+    "effectiveReasonCode": null,
+    "countsAsIndependentQualitySignal": false,
+    "rejectionReason": "InvalidSignature",
+    "structuralValid": true,
+    "bindingValid": true,
+    "isIndependent": true,
+    "fresh": true
+   },
+   "notes": "The receipt is the signed PASS fixture (digest 0x3f9cc73e...05a9ae, the same digest as V19, V20, V29, V30), but the 65-byte signature was produced by another synthetic key (0x1563...5508, the 'other attester' test key) and recovers to that address, not to evaluator 0x7564...bDaC. A valid signature by the wrong signer is not a verdict on the subject: consumer step 2 rejects it with InvalidSignature (no effective verdict, no numeric reasonCode)."
+  },
+  {
+   "id": "V43",
+   "name": "The evaluator's own signature in its high-s form -> REJECT (InvalidSignature)",
+   "covers": [
+    "signature",
+    "low-s",
+    "InvalidSignature"
+   ],
+   "rule": "sig_low_s",
+   "source": {
+    "vector": "X05",
+    "repository": "babyblueviper1/invinoveritas",
+    "commit": "83d4972f77b7a69670546e581aea7efaaf2e963b",
+    "path": "examples/verifiable-abstention-conformance-20270101/extra-vectors.json",
+    "sha256": "83c25b7246136dcbd50181ce5fff3ac3c799816bee9877cf2bfe7256a903ec2e"
+   },
+   "receipt": {
+    "requestId": "0x6c43e90a64942ca97f2e8275dc87801edad8e55ce85503b63c3d799f71fa7da3",
+    "attemptId": "0x01917fd6d52e451234fec4fa6df946d8a78d3cd316617a5bf0b82b83eb135dbc",
+    "targetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "subjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "deliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "criteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec",
+    "verdict": 1,
+    "independence": 2,
+    "reasonCode": 1,
+    "observedAt": 1798023480,
+    "validUntil": 1798024200,
+    "evaluator": "0x7564105E977516C53bE337314c7E53838967bDaC",
+    "client": "0x1000000000000000000000000000000000000001",
+    "provider": "0x2000000000000000000000000000000000000002",
+    "evidenceRoot": "0x565d143eeb0e81fb35514bd969f923f4045d5cddd302f18c206d2b776f1c9521",
+    "escalationURI": "",
+    "reviewDeadline": 0,
+    "evidenceRuleHash": "0x4645f515b7e0ce31dc3f9a192ee2799260a11b56a3cb041aa239863544c5cd0d",
+    "observationFinality": 2
+   },
+   "context": {
+    "now": 1798023480,
+    "policy": {
+     "independenceRequirement": "signed-disclosure-only",
+     "requireFinalObservation": false
+    },
+    "expectedChainId": 8453,
+    "expectedTargetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "expectedSubjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "expectedDeliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "expectedCriteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec",
+    "signer": "0x7564105E977516C53bE337314c7E53838967bDaC",
+    "state": {
+     "stored": false,
+     "consumed": false
+    }
+   },
+   "signature": "0x2b2a33d30afd8d2251ae8fabaedf9af078448d1588f1f2e5e4adebf7926411dfaaa0a1382c4355ae473c4052b2c2be8f352226433e2ff8cc0306a3d79929de5301",
+   "expected": {
+    "digest": "0x3f9cc73e1bbedf040d1f0e4353eafd4838967733cfe877c4ca4e02d79405a9ae",
+    "disposition": "REJECT",
+    "actionAllowed": false,
+    "effectiveVerdict": null,
+    "effectiveReasonCode": null,
+    "countsAsIndependentQualitySignal": false,
+    "rejectionReason": "InvalidSignature",
+    "structuralValid": true,
+    "bindingValid": true,
+    "isIndependent": true,
+    "fresh": true
+   },
+   "notes": "The evaluator's own signature from signedPassFixture replaced by its high-s form (s' = n - s, v flipped). ecrecover of the high-s form returns the evaluator address as well, so only the low-s rule (s <= n/2) rejects it: consumer step 2, InvalidSignature. The reference registry's _recover returns address(0) for s > n/2 and reverts InvalidSignature(address(0), evaluator)."
+  },
+  {
+   "id": "V44",
+   "name": "Attestation naming a trusted attester, signed by another key -> HOLD (ATTESTATION_SIGNATURE_INVALID)",
+   "covers": [
+    "attestation",
+    "signature",
+    "wrong signer",
+    "ATTESTATION_SIGNATURE_INVALID"
+   ],
+   "rule": "a2_signer",
+   "source": {
+    "vector": "X06",
+    "repository": "babyblueviper1/invinoveritas",
+    "commit": "83d4972f77b7a69670546e581aea7efaaf2e963b",
+    "path": "examples/verifiable-abstention-conformance-20270101/extra-vectors.json",
+    "sha256": "83c25b7246136dcbd50181ce5fff3ac3c799816bee9877cf2bfe7256a903ec2e"
+   },
+   "receipt": {
+    "requestId": "0x6c43e90a64942ca97f2e8275dc87801edad8e55ce85503b63c3d799f71fa7da3",
+    "attemptId": "0x01917fd6d52e451234fec4fa6df946d8a78d3cd316617a5bf0b82b83eb135dbc",
+    "targetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "subjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "deliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "criteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec",
+    "verdict": 1,
+    "independence": 2,
+    "reasonCode": 1,
+    "observedAt": 1798023480,
+    "validUntil": 1798024200,
+    "evaluator": "0x3000000000000000000000000000000000000003",
+    "client": "0x1000000000000000000000000000000000000001",
+    "provider": "0x2000000000000000000000000000000000000002",
+    "evidenceRoot": "0x565d143eeb0e81fb35514bd969f923f4045d5cddd302f18c206d2b776f1c9521",
+    "escalationURI": "",
+    "reviewDeadline": 0,
+    "evidenceRuleHash": "0x4645f515b7e0ce31dc3f9a192ee2799260a11b56a3cb041aa239863544c5cd0d",
+    "observationFinality": 2
+   },
+   "context": {
+    "now": 1798023600,
+    "policy": {
+     "independenceRequirement": "attestation-required",
+     "trustedAttesters": [
+      "0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A"
+     ],
+     "requireFinalObservation": false
+    },
+    "expectedChainId": 8453,
+    "expectedTargetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "expectedSubjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "expectedDeliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "signer": "0x3000000000000000000000000000000000000003",
+    "state": {
+     "stored": false,
+     "consumed": false
+    },
+    "expectedCriteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec",
+    "attestation": {
+     "signed": {
+      "requestId": "0x6c43e90a64942ca97f2e8275dc87801edad8e55ce85503b63c3d799f71fa7da3",
+      "targetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+      "subjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+      "evaluator": "0x3000000000000000000000000000000000000003",
+      "client": "0x1000000000000000000000000000000000000001",
+      "provider": "0x2000000000000000000000000000000000000002",
+      "attester": "0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A",
+      "attestedAt": 1798023400,
+      "validUntil": 1798024600
+     },
+     "digest": "0xc452f4c070e4f8b485eb29da60f26ed5bda1beceb6211bbf459122755fc00cf7",
+     "signature": "0x6322fddf5e73e550685fba6dc29d297667b0ef28db85dde6994cf71b0416aa7c09ed7641fa4c61af10847c19f7334853c88057ab41f2df789a5a33329acd175f00"
+    }
+   },
+   "expected": {
+    "digest": "0xaa768b33ba3cbf663699f9369a40f480c44c103125efadee813f0726e4e576a6",
+    "structuralValid": true,
+    "bindingValid": true,
+    "effectiveVerdict": "PASS",
+    "effectiveReasonCode": "INDEPENDENCE_REQUIRED",
+    "disposition": "HOLD",
+    "actionAllowed": false,
+    "countsAsIndependentQualitySignal": false,
+    "attestationCheck": {
+     "present": true,
+     "valid": false,
+     "reason": "ATTESTATION_SIGNATURE_INVALID"
+    },
+    "isIndependent": true,
+    "fresh": true
+   },
+   "notes": "The attestation names the trusted attester 0x19E7...ff2A and binds the receipt, but its 65-byte signature was produced by another key (0x1563...5508). The attestation signature check (before the trust list and the binding fields) fails: ATTESTATION_SIGNATURE_INVALID, HOLD with INDEPENDENCE_REQUIRED (15), countsAsIndependentQualitySignal false."
+  },
+  {
+   "id": "V45",
+   "name": "The attester's own signature in its high-s form -> HOLD (ATTESTATION_SIGNATURE_INVALID)",
+   "covers": [
+    "attestation",
+    "signature",
+    "low-s",
+    "ATTESTATION_SIGNATURE_INVALID"
+   ],
+   "rule": "a2_low_s",
+   "source": {
+    "vector": "X07",
+    "repository": "babyblueviper1/invinoveritas",
+    "commit": "83d4972f77b7a69670546e581aea7efaaf2e963b",
+    "path": "examples/verifiable-abstention-conformance-20270101/extra-vectors.json",
+    "sha256": "83c25b7246136dcbd50181ce5fff3ac3c799816bee9877cf2bfe7256a903ec2e"
+   },
+   "receipt": {
+    "requestId": "0x6c43e90a64942ca97f2e8275dc87801edad8e55ce85503b63c3d799f71fa7da3",
+    "attemptId": "0x01917fd6d52e451234fec4fa6df946d8a78d3cd316617a5bf0b82b83eb135dbc",
+    "targetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "subjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "deliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "criteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec",
+    "verdict": 1,
+    "independence": 2,
+    "reasonCode": 1,
+    "observedAt": 1798023480,
+    "validUntil": 1798024200,
+    "evaluator": "0x3000000000000000000000000000000000000003",
+    "client": "0x1000000000000000000000000000000000000001",
+    "provider": "0x2000000000000000000000000000000000000002",
+    "evidenceRoot": "0x565d143eeb0e81fb35514bd969f923f4045d5cddd302f18c206d2b776f1c9521",
+    "escalationURI": "",
+    "reviewDeadline": 0,
+    "evidenceRuleHash": "0x4645f515b7e0ce31dc3f9a192ee2799260a11b56a3cb041aa239863544c5cd0d",
+    "observationFinality": 2
+   },
+   "context": {
+    "now": 1798023600,
+    "policy": {
+     "independenceRequirement": "attestation-required",
+     "trustedAttesters": [
+      "0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A"
+     ],
+     "requireFinalObservation": false
+    },
+    "expectedChainId": 8453,
+    "expectedTargetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "expectedSubjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "expectedDeliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "signer": "0x3000000000000000000000000000000000000003",
+    "state": {
+     "stored": false,
+     "consumed": false
+    },
+    "expectedCriteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec",
+    "attestation": {
+     "signed": {
+      "requestId": "0x6c43e90a64942ca97f2e8275dc87801edad8e55ce85503b63c3d799f71fa7da3",
+      "targetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+      "subjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+      "evaluator": "0x3000000000000000000000000000000000000003",
+      "client": "0x1000000000000000000000000000000000000001",
+      "provider": "0x2000000000000000000000000000000000000002",
+      "attester": "0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A",
+      "attestedAt": 1798023400,
+      "validUntil": 1798024600
+     },
+     "digest": "0xc452f4c070e4f8b485eb29da60f26ed5bda1beceb6211bbf459122755fc00cf7",
+     "signature": "0xc6b0a7065df4d51138b4427f5e7276270b0378924a32800cd8db62c3c100a6c5cc97a58572b50244cc76fb86e83a8794a258cb36c5e36251b999c1347c397fe101"
+    }
+   },
+   "expected": {
+    "digest": "0xaa768b33ba3cbf663699f9369a40f480c44c103125efadee813f0726e4e576a6",
+    "structuralValid": true,
+    "bindingValid": true,
+    "effectiveVerdict": "PASS",
+    "effectiveReasonCode": "INDEPENDENCE_REQUIRED",
+    "disposition": "HOLD",
+    "actionAllowed": false,
+    "countsAsIndependentQualitySignal": false,
+    "attestationCheck": {
+     "present": true,
+     "valid": false,
+     "reason": "ATTESTATION_SIGNATURE_INVALID"
+    },
+    "isIndependent": true,
+    "fresh": true
+   },
+   "notes": "The attester's own signature over the same attestation digest as V32 in its high-s form. ecrecover returns the attester address, but s > n/2 is not a valid attestation signature: ATTESTATION_SIGNATURE_INVALID, HOLD with INDEPENDENCE_REQUIRED (15)."
+  },
+  {
+   "id": "V46",
+   "name": "Attestation for another requestId -> HOLD (ATTESTATION_BINDING_MISMATCH)",
+   "covers": [
+    "attestation binding",
+    "requestId",
+    "ATTESTATION_BINDING_MISMATCH"
+   ],
+   "rule": "a3_requestId",
+   "source": {
+    "vector": "X08",
+    "repository": "babyblueviper1/invinoveritas",
+    "commit": "83d4972f77b7a69670546e581aea7efaaf2e963b",
+    "path": "examples/verifiable-abstention-conformance-20270101/extra-vectors.json",
+    "sha256": "83c25b7246136dcbd50181ce5fff3ac3c799816bee9877cf2bfe7256a903ec2e"
+   },
+   "receipt": {
+    "requestId": "0x6c43e90a64942ca97f2e8275dc87801edad8e55ce85503b63c3d799f71fa7da3",
+    "attemptId": "0x01917fd6d52e451234fec4fa6df946d8a78d3cd316617a5bf0b82b83eb135dbc",
+    "targetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "subjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "deliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "criteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec",
+    "verdict": 1,
+    "independence": 2,
+    "reasonCode": 1,
+    "observedAt": 1798023480,
+    "validUntil": 1798024200,
+    "evaluator": "0x3000000000000000000000000000000000000003",
+    "client": "0x1000000000000000000000000000000000000001",
+    "provider": "0x2000000000000000000000000000000000000002",
+    "evidenceRoot": "0x565d143eeb0e81fb35514bd969f923f4045d5cddd302f18c206d2b776f1c9521",
+    "escalationURI": "",
+    "reviewDeadline": 0,
+    "evidenceRuleHash": "0x4645f515b7e0ce31dc3f9a192ee2799260a11b56a3cb041aa239863544c5cd0d",
+    "observationFinality": 2
+   },
+   "context": {
+    "now": 1798023600,
+    "policy": {
+     "independenceRequirement": "attestation-required",
+     "trustedAttesters": [
+      "0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A"
+     ],
+     "requireFinalObservation": false
+    },
+    "expectedChainId": 8453,
+    "expectedTargetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "expectedSubjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "expectedDeliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "signer": "0x3000000000000000000000000000000000000003",
+    "state": {
+     "stored": false,
+     "consumed": false
+    },
+    "expectedCriteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec",
+    "attestation": {
+     "signed": {
+      "requestId": "0xabababababababababababababababababababababababababababababababab",
+      "targetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+      "subjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+      "evaluator": "0x3000000000000000000000000000000000000003",
+      "client": "0x1000000000000000000000000000000000000001",
+      "provider": "0x2000000000000000000000000000000000000002",
+      "attester": "0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A",
+      "attestedAt": 1798023400,
+      "validUntil": 1798024600
+     },
+     "digest": "0xca477231f28af8e7d8fd714267cb6275122dcd0d476d2a10f54a0a62c391be2c",
+     "signature": "0xdf396dd5145883fdb13cd1da8125030678cf1bfdb40cd78377b8822d5503bb480958d406e79146d267fcd6a4753ca46a140bbc0473ec5f7c8ffaae9ab126777401"
+    }
+   },
+   "expected": {
+    "digest": "0xaa768b33ba3cbf663699f9369a40f480c44c103125efadee813f0726e4e576a6",
+    "structuralValid": true,
+    "bindingValid": true,
+    "effectiveVerdict": "PASS",
+    "effectiveReasonCode": "INDEPENDENCE_REQUIRED",
+    "disposition": "HOLD",
+    "actionAllowed": false,
+    "countsAsIndependentQualitySignal": false,
+    "attestationCheck": {
+     "present": true,
+     "valid": false,
+     "reason": "ATTESTATION_BINDING_MISMATCH"
+    },
+    "isIndependent": true,
+    "fresh": true
+   },
+   "notes": "A valid signature by the trusted attester over an attestation for another requestId (0xabab...abab). The binding check on the six fields fails: ATTESTATION_BINDING_MISMATCH."
+  },
+  {
+   "id": "V47",
+   "name": "Attestation for another targetContract -> HOLD (ATTESTATION_BINDING_MISMATCH)",
+   "covers": [
+    "attestation binding",
+    "targetContract",
+    "ATTESTATION_BINDING_MISMATCH"
+   ],
+   "rule": "a3_targetContract",
+   "source": {
+    "vector": "X09",
+    "repository": "babyblueviper1/invinoveritas",
+    "commit": "83d4972f77b7a69670546e581aea7efaaf2e963b",
+    "path": "examples/verifiable-abstention-conformance-20270101/extra-vectors.json",
+    "sha256": "83c25b7246136dcbd50181ce5fff3ac3c799816bee9877cf2bfe7256a903ec2e"
+   },
+   "receipt": {
+    "requestId": "0x6c43e90a64942ca97f2e8275dc87801edad8e55ce85503b63c3d799f71fa7da3",
+    "attemptId": "0x01917fd6d52e451234fec4fa6df946d8a78d3cd316617a5bf0b82b83eb135dbc",
+    "targetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "subjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "deliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "criteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec",
+    "verdict": 1,
+    "independence": 2,
+    "reasonCode": 1,
+    "observedAt": 1798023480,
+    "validUntil": 1798024200,
+    "evaluator": "0x3000000000000000000000000000000000000003",
+    "client": "0x1000000000000000000000000000000000000001",
+    "provider": "0x2000000000000000000000000000000000000002",
+    "evidenceRoot": "0x565d143eeb0e81fb35514bd969f923f4045d5cddd302f18c206d2b776f1c9521",
+    "escalationURI": "",
+    "reviewDeadline": 0,
+    "evidenceRuleHash": "0x4645f515b7e0ce31dc3f9a192ee2799260a11b56a3cb041aa239863544c5cd0d",
+    "observationFinality": 2
+   },
+   "context": {
+    "now": 1798023600,
+    "policy": {
+     "independenceRequirement": "attestation-required",
+     "trustedAttesters": [
+      "0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A"
+     ],
+     "requireFinalObservation": false
+    },
+    "expectedChainId": 8453,
+    "expectedTargetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "expectedSubjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "expectedDeliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "signer": "0x3000000000000000000000000000000000000003",
+    "state": {
+     "stored": false,
+     "consumed": false
+    },
+    "expectedCriteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec",
+    "attestation": {
+     "signed": {
+      "requestId": "0x6c43e90a64942ca97f2e8275dc87801edad8e55ce85503b63c3d799f71fa7da3",
+      "targetContract": "0xabababababababababababababababababababab",
+      "subjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+      "evaluator": "0x3000000000000000000000000000000000000003",
+      "client": "0x1000000000000000000000000000000000000001",
+      "provider": "0x2000000000000000000000000000000000000002",
+      "attester": "0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A",
+      "attestedAt": 1798023400,
+      "validUntil": 1798024600
+     },
+     "digest": "0x5311a94a60a4f97b99bb073500cb3884e8895191c7a0cdd73ce00428d5545904",
+     "signature": "0x1786e5baee5be81a3abcba5d14cc266d67b704e6d6f1f49c8083d52e2cee34af6644dde9b65bc13a7ec568469016c6b9cab75a08ebda5a0fc6bf2f859606e63000"
+    }
+   },
+   "expected": {
+    "digest": "0xaa768b33ba3cbf663699f9369a40f480c44c103125efadee813f0726e4e576a6",
+    "structuralValid": true,
+    "bindingValid": true,
+    "effectiveVerdict": "PASS",
+    "effectiveReasonCode": "INDEPENDENCE_REQUIRED",
+    "disposition": "HOLD",
+    "actionAllowed": false,
+    "countsAsIndependentQualitySignal": false,
+    "attestationCheck": {
+     "present": true,
+     "valid": false,
+     "reason": "ATTESTATION_BINDING_MISMATCH"
+    },
+    "isIndependent": true,
+    "fresh": true
+   },
+   "notes": "A valid signature by the trusted attester over an attestation for another targetContract. ATTESTATION_BINDING_MISMATCH."
+  },
+  {
+   "id": "V48",
+   "name": "Attestation for another evaluator -> HOLD (ATTESTATION_BINDING_MISMATCH)",
+   "covers": [
+    "attestation binding",
+    "evaluator",
+    "ATTESTATION_BINDING_MISMATCH"
+   ],
+   "rule": "a3_evaluator",
+   "source": {
+    "vector": "X10",
+    "repository": "babyblueviper1/invinoveritas",
+    "commit": "83d4972f77b7a69670546e581aea7efaaf2e963b",
+    "path": "examples/verifiable-abstention-conformance-20270101/extra-vectors.json",
+    "sha256": "83c25b7246136dcbd50181ce5fff3ac3c799816bee9877cf2bfe7256a903ec2e"
+   },
+   "receipt": {
+    "requestId": "0x6c43e90a64942ca97f2e8275dc87801edad8e55ce85503b63c3d799f71fa7da3",
+    "attemptId": "0x01917fd6d52e451234fec4fa6df946d8a78d3cd316617a5bf0b82b83eb135dbc",
+    "targetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "subjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "deliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "criteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec",
+    "verdict": 1,
+    "independence": 2,
+    "reasonCode": 1,
+    "observedAt": 1798023480,
+    "validUntil": 1798024200,
+    "evaluator": "0x3000000000000000000000000000000000000003",
+    "client": "0x1000000000000000000000000000000000000001",
+    "provider": "0x2000000000000000000000000000000000000002",
+    "evidenceRoot": "0x565d143eeb0e81fb35514bd969f923f4045d5cddd302f18c206d2b776f1c9521",
+    "escalationURI": "",
+    "reviewDeadline": 0,
+    "evidenceRuleHash": "0x4645f515b7e0ce31dc3f9a192ee2799260a11b56a3cb041aa239863544c5cd0d",
+    "observationFinality": 2
+   },
+   "context": {
+    "now": 1798023600,
+    "policy": {
+     "independenceRequirement": "attestation-required",
+     "trustedAttesters": [
+      "0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A"
+     ],
+     "requireFinalObservation": false
+    },
+    "expectedChainId": 8453,
+    "expectedTargetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "expectedSubjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "expectedDeliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "signer": "0x3000000000000000000000000000000000000003",
+    "state": {
+     "stored": false,
+     "consumed": false
+    },
+    "expectedCriteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec",
+    "attestation": {
+     "signed": {
+      "requestId": "0x6c43e90a64942ca97f2e8275dc87801edad8e55ce85503b63c3d799f71fa7da3",
+      "targetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+      "subjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+      "evaluator": "0xabababababababababababababababababababab",
+      "client": "0x1000000000000000000000000000000000000001",
+      "provider": "0x2000000000000000000000000000000000000002",
+      "attester": "0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A",
+      "attestedAt": 1798023400,
+      "validUntil": 1798024600
+     },
+     "digest": "0xdef2bfb5fb6fa05aeeb37d01cf65ab63e1efe5444be535d0a32874f5109b065f",
+     "signature": "0xe07774b94d5c58285a9a6f36efc2b29e1cca83535d2210662acab5e1180294796d57eeb83109f538c69877b2d6468a2e1a848f4ee00fdba1fbdd95a72144fd9a01"
+    }
+   },
+   "expected": {
+    "digest": "0xaa768b33ba3cbf663699f9369a40f480c44c103125efadee813f0726e4e576a6",
+    "structuralValid": true,
+    "bindingValid": true,
+    "effectiveVerdict": "PASS",
+    "effectiveReasonCode": "INDEPENDENCE_REQUIRED",
+    "disposition": "HOLD",
+    "actionAllowed": false,
+    "countsAsIndependentQualitySignal": false,
+    "attestationCheck": {
+     "present": true,
+     "valid": false,
+     "reason": "ATTESTATION_BINDING_MISMATCH"
+    },
+    "isIndependent": true,
+    "fresh": true
+   },
+   "notes": "A valid signature by the trusted attester over an attestation for another evaluator. ATTESTATION_BINDING_MISMATCH."
+  },
+  {
+   "id": "V49",
+   "name": "Attestation for another client -> HOLD (ATTESTATION_BINDING_MISMATCH)",
+   "covers": [
+    "attestation binding",
+    "client",
+    "ATTESTATION_BINDING_MISMATCH"
+   ],
+   "rule": "a3_client",
+   "source": {
+    "vector": "X11",
+    "repository": "babyblueviper1/invinoveritas",
+    "commit": "83d4972f77b7a69670546e581aea7efaaf2e963b",
+    "path": "examples/verifiable-abstention-conformance-20270101/extra-vectors.json",
+    "sha256": "83c25b7246136dcbd50181ce5fff3ac3c799816bee9877cf2bfe7256a903ec2e"
+   },
+   "receipt": {
+    "requestId": "0x6c43e90a64942ca97f2e8275dc87801edad8e55ce85503b63c3d799f71fa7da3",
+    "attemptId": "0x01917fd6d52e451234fec4fa6df946d8a78d3cd316617a5bf0b82b83eb135dbc",
+    "targetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "subjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "deliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "criteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec",
+    "verdict": 1,
+    "independence": 2,
+    "reasonCode": 1,
+    "observedAt": 1798023480,
+    "validUntil": 1798024200,
+    "evaluator": "0x3000000000000000000000000000000000000003",
+    "client": "0x1000000000000000000000000000000000000001",
+    "provider": "0x2000000000000000000000000000000000000002",
+    "evidenceRoot": "0x565d143eeb0e81fb35514bd969f923f4045d5cddd302f18c206d2b776f1c9521",
+    "escalationURI": "",
+    "reviewDeadline": 0,
+    "evidenceRuleHash": "0x4645f515b7e0ce31dc3f9a192ee2799260a11b56a3cb041aa239863544c5cd0d",
+    "observationFinality": 2
+   },
+   "context": {
+    "now": 1798023600,
+    "policy": {
+     "independenceRequirement": "attestation-required",
+     "trustedAttesters": [
+      "0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A"
+     ],
+     "requireFinalObservation": false
+    },
+    "expectedChainId": 8453,
+    "expectedTargetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "expectedSubjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "expectedDeliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "signer": "0x3000000000000000000000000000000000000003",
+    "state": {
+     "stored": false,
+     "consumed": false
+    },
+    "expectedCriteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec",
+    "attestation": {
+     "signed": {
+      "requestId": "0x6c43e90a64942ca97f2e8275dc87801edad8e55ce85503b63c3d799f71fa7da3",
+      "targetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+      "subjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+      "evaluator": "0x3000000000000000000000000000000000000003",
+      "client": "0xabababababababababababababababababababab",
+      "provider": "0x2000000000000000000000000000000000000002",
+      "attester": "0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A",
+      "attestedAt": 1798023400,
+      "validUntil": 1798024600
+     },
+     "digest": "0x7b88fbe21039db014e3d362d23029753ccb67214336bc6cfa2675ad0bb27f439",
+     "signature": "0xc3c690509610c918d217121878178d6474ae6ca129db1d702a55d90cb8991b9a792c52a0cf7897b8972ad30bb84c91bfb723eb6f5a5cb38bb88f0c3a30d170cf00"
+    }
+   },
+   "expected": {
+    "digest": "0xaa768b33ba3cbf663699f9369a40f480c44c103125efadee813f0726e4e576a6",
+    "structuralValid": true,
+    "bindingValid": true,
+    "effectiveVerdict": "PASS",
+    "effectiveReasonCode": "INDEPENDENCE_REQUIRED",
+    "disposition": "HOLD",
+    "actionAllowed": false,
+    "countsAsIndependentQualitySignal": false,
+    "attestationCheck": {
+     "present": true,
+     "valid": false,
+     "reason": "ATTESTATION_BINDING_MISMATCH"
+    },
+    "isIndependent": true,
+    "fresh": true
+   },
+   "notes": "A valid signature by the trusted attester over an attestation for another client. ATTESTATION_BINDING_MISMATCH."
+  },
+  {
+   "id": "V50",
+   "name": "Attestation for another provider -> HOLD (ATTESTATION_BINDING_MISMATCH)",
+   "covers": [
+    "attestation binding",
+    "provider",
+    "ATTESTATION_BINDING_MISMATCH"
+   ],
+   "rule": "a3_provider",
+   "source": {
+    "vector": "X12",
+    "repository": "babyblueviper1/invinoveritas",
+    "commit": "83d4972f77b7a69670546e581aea7efaaf2e963b",
+    "path": "examples/verifiable-abstention-conformance-20270101/extra-vectors.json",
+    "sha256": "83c25b7246136dcbd50181ce5fff3ac3c799816bee9877cf2bfe7256a903ec2e"
+   },
+   "receipt": {
+    "requestId": "0x6c43e90a64942ca97f2e8275dc87801edad8e55ce85503b63c3d799f71fa7da3",
+    "attemptId": "0x01917fd6d52e451234fec4fa6df946d8a78d3cd316617a5bf0b82b83eb135dbc",
+    "targetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "subjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "deliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "criteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec",
+    "verdict": 1,
+    "independence": 2,
+    "reasonCode": 1,
+    "observedAt": 1798023480,
+    "validUntil": 1798024200,
+    "evaluator": "0x3000000000000000000000000000000000000003",
+    "client": "0x1000000000000000000000000000000000000001",
+    "provider": "0x2000000000000000000000000000000000000002",
+    "evidenceRoot": "0x565d143eeb0e81fb35514bd969f923f4045d5cddd302f18c206d2b776f1c9521",
+    "escalationURI": "",
+    "reviewDeadline": 0,
+    "evidenceRuleHash": "0x4645f515b7e0ce31dc3f9a192ee2799260a11b56a3cb041aa239863544c5cd0d",
+    "observationFinality": 2
+   },
+   "context": {
+    "now": 1798023600,
+    "policy": {
+     "independenceRequirement": "attestation-required",
+     "trustedAttesters": [
+      "0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A"
+     ],
+     "requireFinalObservation": false
+    },
+    "expectedChainId": 8453,
+    "expectedTargetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "expectedSubjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "expectedDeliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "signer": "0x3000000000000000000000000000000000000003",
+    "state": {
+     "stored": false,
+     "consumed": false
+    },
+    "expectedCriteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec",
+    "attestation": {
+     "signed": {
+      "requestId": "0x6c43e90a64942ca97f2e8275dc87801edad8e55ce85503b63c3d799f71fa7da3",
+      "targetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+      "subjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+      "evaluator": "0x3000000000000000000000000000000000000003",
+      "client": "0x1000000000000000000000000000000000000001",
+      "provider": "0xabababababababababababababababababababab",
+      "attester": "0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A",
+      "attestedAt": 1798023400,
+      "validUntil": 1798024600
+     },
+     "digest": "0xd9742e2b4e39288c7bef80dfd5ab692652c7ac2cdbf57439f9b67145805ac241",
+     "signature": "0xa20d9dbc2789db979fe76ea0d43055319b2cbe144b40e17bdcbaeeb02ef2b77a799198d3669040defdb1b6110aed9dd0c04f23284150f2706c991796d325cfe601"
+    }
+   },
+   "expected": {
+    "digest": "0xaa768b33ba3cbf663699f9369a40f480c44c103125efadee813f0726e4e576a6",
+    "structuralValid": true,
+    "bindingValid": true,
+    "effectiveVerdict": "PASS",
+    "effectiveReasonCode": "INDEPENDENCE_REQUIRED",
+    "disposition": "HOLD",
+    "actionAllowed": false,
+    "countsAsIndependentQualitySignal": false,
+    "attestationCheck": {
+     "present": true,
+     "valid": false,
+     "reason": "ATTESTATION_BINDING_MISMATCH"
+    },
+    "isIndependent": true,
+    "fresh": true
+   },
+   "notes": "A valid signature by the trusted attester over an attestation for another provider. ATTESTATION_BINDING_MISMATCH."
+  },
+  {
+   "id": "V51",
+   "name": "Attestation used one second before attestedAt -> HOLD (ATTESTATION_NOT_YET_VALID)",
+   "covers": [
+    "attestation window",
+    "attestedAt",
+    "ATTESTATION_NOT_YET_VALID"
+   ],
+   "rule": "a4_not_yet",
+   "source": {
+    "vector": "X13",
+    "repository": "babyblueviper1/invinoveritas",
+    "commit": "83d4972f77b7a69670546e581aea7efaaf2e963b",
+    "path": "examples/verifiable-abstention-conformance-20270101/extra-vectors.json",
+    "sha256": "83c25b7246136dcbd50181ce5fff3ac3c799816bee9877cf2bfe7256a903ec2e"
+   },
+   "receipt": {
+    "requestId": "0x6c43e90a64942ca97f2e8275dc87801edad8e55ce85503b63c3d799f71fa7da3",
+    "attemptId": "0x01917fd6d52e451234fec4fa6df946d8a78d3cd316617a5bf0b82b83eb135dbc",
+    "targetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "subjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "deliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "criteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec",
+    "verdict": 1,
+    "independence": 2,
+    "reasonCode": 1,
+    "observedAt": 1798023480,
+    "validUntil": 1798024200,
+    "evaluator": "0x3000000000000000000000000000000000000003",
+    "client": "0x1000000000000000000000000000000000000001",
+    "provider": "0x2000000000000000000000000000000000000002",
+    "evidenceRoot": "0x565d143eeb0e81fb35514bd969f923f4045d5cddd302f18c206d2b776f1c9521",
+    "escalationURI": "",
+    "reviewDeadline": 0,
+    "evidenceRuleHash": "0x4645f515b7e0ce31dc3f9a192ee2799260a11b56a3cb041aa239863544c5cd0d",
+    "observationFinality": 2
+   },
+   "context": {
+    "now": 1798023600,
+    "policy": {
+     "independenceRequirement": "attestation-required",
+     "trustedAttesters": [
+      "0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A"
+     ],
+     "requireFinalObservation": false
+    },
+    "expectedChainId": 8453,
+    "expectedTargetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "expectedSubjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+    "expectedDeliverableHash": "0x189deb17aeaa5093c5be5d4652bd928f9e6ba24472605f67e1ad8cdd4ad47ec2",
+    "signer": "0x3000000000000000000000000000000000000003",
+    "state": {
+     "stored": false,
+     "consumed": false
+    },
+    "expectedCriteriaHash": "0x96a042c135c7e30d057211a6a456b1de5c197aa4c6dee476fecbf70d4266ffec",
+    "attestation": {
+     "signed": {
+      "requestId": "0x6c43e90a64942ca97f2e8275dc87801edad8e55ce85503b63c3d799f71fa7da3",
+      "targetContract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+      "subjectId": "0xece260aeb29fd3b8be2eba651a09c46041b1cd7236854286c742b4100e925700",
+      "evaluator": "0x3000000000000000000000000000000000000003",
+      "client": "0x1000000000000000000000000000000000000001",
+      "provider": "0x2000000000000000000000000000000000000002",
+      "attester": "0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A",
+      "attestedAt": 1798023601,
+      "validUntil": 1798024600
+     },
+     "digest": "0x3cc7cb00ef866ab0bb8088a26d892e802e45c8224b073f7d4664584d6da4dacc",
+     "signature": "0x6c18c70b7131ade7df0c30aa4c1db5de50238da86e0664c669bece3a9f54adb9016556bfcb0b0c0974580c34f983f92b051b54dee2b6632d5e776e2241b0629901"
+    }
+   },
+   "expected": {
+    "digest": "0xaa768b33ba3cbf663699f9369a40f480c44c103125efadee813f0726e4e576a6",
+    "structuralValid": true,
+    "bindingValid": true,
+    "effectiveVerdict": "PASS",
+    "effectiveReasonCode": "INDEPENDENCE_REQUIRED",
+    "disposition": "HOLD",
+    "actionAllowed": false,
+    "countsAsIndependentQualitySignal": false,
+    "attestationCheck": {
+     "present": true,
+     "valid": false,
+     "reason": "ATTESTATION_NOT_YET_VALID"
+    },
+    "isIndependent": true,
+    "fresh": true
+   },
+   "notes": "The V32 attestation evaluated at now = attestedAt - 1 (1798023399): the attestation exists, its signature, trust, binding and window are valid, but the half-open window has not started. ATTESTATION_NOT_YET_VALID."
   }
  ]
 }

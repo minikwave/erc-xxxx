@@ -1,0 +1,5 @@
+# run: cd test-vectors && python3 -I -S -B verify-vectors-v3.1.py
+# python: Python 3.12.16
+# date: 2027-01-01T10:21:58Z
+vectors: 51
+OK: all 51 digests and receipt signatures (low-s ECDSA recovery), structural rules, policy field, attestation checks (signature included), evidence rule/finality, effective verdicts and coverage match

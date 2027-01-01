@@ -1,5 +1,0 @@
-# run: cd test-vectors && python3 -I -S -B verify-vectors-v3.py
-# python: Python 3.12.16
-# date: 2027-01-01T05:33:16Z
-vectors: 38
-OK: all digests, structural rules, policy field, attestation checks, evidence rule/finality, effective verdicts and coverage match

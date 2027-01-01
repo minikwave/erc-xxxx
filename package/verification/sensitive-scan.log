@@ -1,0 +1,63 @@
+# run: scan-sensitive-v31.py (read-only regex scan over the package folder)
+# date: 2027-01-01T10:22:41Z
+
+[A] SECRET / PRIVATE-KEY MATERIAL
+  PEM blocks, API-token shapes, mnemonics, JWTs : 0 hit(s)
+  privateKey-labelled 64-hex JSON values          : 4
+    - /independenceAttestation/testIdentities/trustedAttester/privateKey = 0x1111111111111111111111111111111111111111111111111111111111111111
+        -> derived address 0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A | single-digit-repeated synthetic key: True
+    - /independenceAttestation/testIdentities/otherAttester/privateKey = 0x2222222222222222222222222222222222222222222222222222222222222222
+        -> derived address 0x1563915e194D8CfBA1943570603F7606A3115508 | single-digit-repeated synthetic key: True
+    - /independenceAttestation/testIdentities/selfAttester/privateKey = 0x3333333333333333333333333333333333333333333333333333333333333333
+        -> derived address 0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB | single-digit-repeated synthetic key: True
+    - /signedPassFixture/privateKey = 0x4444444444444444444444444444444444444444444444444444444444444444
+        -> derived address 0x7564105E977516C53bE337314c7E53838967bDaC | single-digit-repeated synthetic key: True
+  declared synthetic test identities (JSON):
+    0x1111111111111111111111111111111111111111111111111111111111111111 -> 0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A  [trustedAttester]  derived-matches-declared=True
+        note: synthetic test key only
+    0x2222222222222222222222222222222222222222222222222222222222222222 -> 0x1563915e194D8CfBA1943570603F7606A3115508  [otherAttester]  derived-matches-declared=True
+        note: synthetic test key only
+    0x3333333333333333333333333333333333333333333333333333333333333333 -> 0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB  [selfAttester]  derived-matches-declared=True
+        note: synthetic test key only; also evaluator in V37
+    0x4444444444444444444444444444444444444444444444444444444444444444 -> 0x7564105E977516C53bE337314c7E53838967bDaC  [signedPassFixture.evaluator]  derived-matches-declared=True
+        note: synthetic test key only (no account, no funds); published so any reader can re-sign the 19-field digest and check the signature
+  assessment: all 4 privateKey values are the published synthetic test keys
+    (0x1111…, 0x2222…, 0x3333…, 0x4444…; no account, no funds). No other key material,
+    PEM block or API token is present.
+
+[B] PERSONAL INFORMATION
+  e-mail / phone / resident number / home address / employer name : 0 hit(s)
+  public author attribution 'Minik Kim' : 1 occurrence(s); '@minikwave' : 1 occurrence(s)  (intended public attribution)
+
+[C] INTERNAL PATHS / INTERNAL LINKS / LOCAL HOSTS
+  token matches: 0 on 0 line(s) in 0 file(s)
+
+[D] PRIVATE / NON-PACKAGE ARTIFACTS (.env, *.pem, *.key, id_rsa, dotfiles, .git)
+  hits : 0 
+
+[E] 64-HEX LITERAL INVENTORY
+  distinct 64-hex literals : 98
+  single-digit-repeated    : 5  (0x0000… is the zero bytes32; the four 0x1111…/0x2222…/0x3333…/0x4444… are the published synthetic test keys)
+  JSON paths holding 64-hex values (synthetic keys aside, all are digests / type hashes / ids):
+     51  /vectors[]/context/expectedCriteriaHash
+     51  /vectors[]/context/expectedDeliverableHash
+     51  /vectors[]/context/expectedSubjectId
+     51  /vectors[]/expected/digest
+     51  /vectors[]/receipt/attemptId
+     51  /vectors[]/receipt/criteriaHash
+     51  /vectors[]/receipt/deliverableHash
+     51  /vectors[]/receipt/evidenceRoot
+     51  /vectors[]/receipt/evidenceRuleHash
+     51  /vectors[]/receipt/requestId
+     51  /vectors[]/receipt/subjectId
+     13  /vectors[]/context/attestation/digest
+     13  /vectors[]/context/attestation/signed/requestId
+     13  /vectors[]/context/attestation/signed/subjectId
+  (total distinct JSON paths: 57)
+
+SCAN VERDICT
+  A secrets (non-synthetic)      : 0 (pass)
+  B personal information         : 0 (pass)
+  C internal path/link tokens    : 0 (pass)
+  D private artifacts            : 0 (pass)
+SCAN OK: 0 hits in A/B/C/D

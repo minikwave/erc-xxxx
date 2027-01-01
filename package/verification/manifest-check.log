@@ -1,23 +1,25 @@
-# run: cd package && sha256sum -c MANIFEST.sha256
+# run: (package root) sha256sum -c MANIFEST.sha256
 # excludes: MANIFEST.sha256 (self) and this log
-# date: 2027-01-01T06:14:01Z (UTC)
-CHANGELOG-v2-to-v3.md: OK
+# date: 2027-01-01T10:22:41Z (UTC)
+CHANGELOG-v3-to-v3.1.md: OK
 README.md: OK
 contracts/IVerifiableAbstention.sol: OK
 contracts/ReferenceVerdictRegistry.sol: OK
 draft-proposed-addendum-scope.md: OK
-erc-xxxx-v3.md: OK
+erc-xxxx-v3.1.0.md: OK
 notes/binding-shape.md: OK
 notes/negative-controls-design.md: OK
-test-vectors/verdict-vectors-v3.json: OK
-test-vectors/verify-vectors-v3.py: OK
+test-vectors/verdict-vectors-v3.1.json: OK
+test-vectors/verify-vectors-v3.1.py: OK
 tools/Receipt-v3.t.sol: OK
-tools/build-vectors-v3.py: OK
+tools/consistency-check-v3.1.py: OK
 tools/foundry.toml: OK
-tools/solc-build-v3.py: OK
-tools/verify-v3-signatures.py: OK
-verification/consistency-check-v3.log: OK
-verification/forge-v3.log: OK
-verification/signature-crosscheck-v3.log: OK
-verification/solc-build-v3.json: OK
-verification/verify-vectors-v3.log: OK
+tools/merge-extra-vectors-v3.1.py: OK
+tools/solc-build-v3.1.py: OK
+tools/verify-v3.1-signatures.py: OK
+verification/consistency-check-v3.1.log: OK
+verification/forge-v3.1.log: OK
+verification/sensitive-scan.log: OK
+verification/signature-crosscheck-v3.1.log: OK
+verification/solc-build-v3.1.json: OK
+verification/verify-vectors-v3.1.log: OK

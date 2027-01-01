@@ -1,15 +1,17 @@
-"""Compile the two v3 source files with the local native solc binary (0.8.24).
+"""Compile the two v3.1 source files with a native solc 0.8.24 binary.
 
 Run from the folder that contains contracts/:
-  python3 tools/solc-build-v3.py /path/to/solc-0.8.24
+  python3 tools/solc-build-v3.1.py /path/to/solc-0.8.24
+(the binary path may also be given in the SOLC environment variable; the default is `solc`)
 """
 from pathlib import Path
 import hashlib
 import json
+import os
 import subprocess
 import sys
 
-solc = sys.argv[1] if len(sys.argv) > 1 else "solc"
+solc = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("SOLC", "solc")
 version = subprocess.check_output([solc, "--version"], text=True).splitlines()[-1]
 if "0.8.24+commit.e11b9ed9" not in version:
     raise SystemExit(version)

@@ -1,8 +1,27 @@
 #!/usr/bin/env python3
-"""Self-contained verifier for the v3 verdict-vectors-v3.json (ERC-XXXX, 19-field VerdictReceipt).
+"""Self-contained verifier for the v3.1 verdict-vectors-v3.1.json (ERC-XXXX, 19-field VerdictReceipt).
 
-It needs no third-party package: keccak256 is implemented below.
-Run:  python3 verify-vectors-v3.py [path-to-verdict-vectors-v3.json]
+It needs no third-party package: keccak256 and secp256k1 ECDSA recovery are implemented below.
+Run:  python3 verify-vectors-v3.1.py [path-to-verdict-vectors-v3.1.json]
+
+v3.1 changes (2027-01-01, v3.1 draft; delta over v3.0.0-draft):
+  * 51 vectors: V01-V38 (v3.0.0-draft) plus V39-V51, the thirteen extra inputs X01-X13 of
+    the Baby Blue Viper conformance checker (commit 83d4972, extra-vectors.json SHA-256
+    83c25b72...03ec2e).
+  * Receipt signatures are now VERIFIED, not length-checked: a signature must be 65 bytes,
+    low-s (s <= n/2), and recover to `evaluator`. A malformed, high-s or wrong-signer
+    signature is rejected in consumer step 2 with the REJECT reason `InvalidSignature`
+    (V42 wrong signer, V43 the evaluator's own signature in its high-s form).
+  * attestation_check() now VERIFIES the attestation signature (65 bytes, low-s, recover to
+    `attester`) and reports the fixed nine attestationCheck.reason labels in check order:
+    ATTESTATION_MISSING, ATTESTATION_DIGEST_MISMATCH, ATTESTATION_SIGNATURE_INVALID,
+    ATTESTER_NOT_TRUSTED, ATTESTER_IS_EVALUATOR, ATTESTATION_BINDING_MISMATCH,
+    ATTESTATION_INVALID_WINDOW, ATTESTATION_NOT_YET_VALID, ATTESTATION_EXPIRED.
+    A signature failure is HOLD with INDEPENDENCE_REQUIRED (15) and is never a numeric
+    reasonCode (V44 wrong signer, V45 high-s; V51 not-yet-valid).
+  * Coverage checks follow the 51-vector set: the four clock vectors still share one signed
+    PASS fixture; V39-V43 also carry a receipt signature (V39-V41 valid over structurally
+    invalid receipts, V42/V43 the signature negatives); V44-V51 carry an attestation.
 
 v3 changes (2027-01-01, v3 draft):
   * TYPE_STRING / structHash include bytes32 evidenceRuleHash and uint8 observationFinality
@@ -24,8 +43,8 @@ v3 changes (2027-01-01, v3 draft):
   * V31-V38 (attestation A/B, negative controls, finality, evidence-rule binding).
   * The v2 signed PASS (evaluator 0xaa41...) signed a 17-field digest that v3 voids;
     the v3 fixture in signedPassFixture is re-signed with a published synthetic test
-    key. This verifier checks only the signature's shape; tools/verify-v3-signatures.py
-    recovers the signer.
+    key. This verifier recovers every signer itself; tools/verify-v3.1-signatures.py
+    recomputes the same digests and recoveries with eth_utils / eth_keys.
 """
 import json
 import os
@@ -200,6 +219,139 @@ def is_independent(r):
     return e != ZERO20 and e != r["client"].lower() and e != r["provider"].lower()
 
 
+# --- secp256k1 ECDSA signature recovery (pure Python, standard library only) --
+
+SECP256K1_P = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEFFFFFC2F
+SECP256K1_N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141
+SECP256K1_HALF_N = 0x7FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF5D576E7357A4501DDFE92F46681B20A0
+_SECP256K1_G = (
+    0x79BE667EF9DCBBAC55A06295CE870B07029BFCDB2DCE28D959F2815B16F81798,
+    0x483ADA7726A3C4655DA4FBFC0E1108A8FD17B448A68554199C47D08FFB10D4B8,
+)
+_RECOVER_CACHE = {}
+
+
+def _ec_add(p, q):
+    """Affine point addition on secp256k1 (y^2 = x^3 + 7); None is the point at infinity."""
+    if p is None:
+        return q
+    if q is None:
+        return p
+    x1, y1 = p
+    x2, y2 = q
+    if x1 == x2:
+        if (y1 + y2) % SECP256K1_P == 0:
+            return None
+        lam = (3 * x1 * x1) * pow(2 * y1, -1, SECP256K1_P) % SECP256K1_P
+    else:
+        lam = (y2 - y1) * pow((x2 - x1) % SECP256K1_P, -1, SECP256K1_P) % SECP256K1_P
+    x3 = (lam * lam - x1 - x2) % SECP256K1_P
+    y3 = (lam * (x1 - x3) - y1) % SECP256K1_P
+    return (x3, y3)
+
+
+def _ec_mul(k, point):
+    result = None
+    addend = point
+    while k:
+        if k & 1:
+            result = _ec_add(result, addend)
+        addend = _ec_add(addend, addend)
+        k >>= 1
+    return result
+
+
+def recover_signer(digest_hex, signature_hex):
+    """Recover the secp256k1 address that signed `digest_hex` with `signature_hex`.
+
+    Returns (address, None) with the address as lower-case hex without 0x, or (None, reason)
+    when the signature is missing or not 65 bytes, not low-s (s > n/2), has a v outside
+    {0, 1, 27, 28}, or does not recover to a curve point. Low-s is enforced here because a
+    high-s form of a valid signature recovers to the same address (EIP-2); the reference
+    registry's _recover returns address(0) for s > n/2 and reverts InvalidSignature.
+    """
+    key = (digest_hex, signature_hex)
+    if key in _RECOVER_CACHE:
+        return _RECOVER_CACHE[key]
+    out = _recover_signer_uncached(digest_hex, signature_hex)
+    _RECOVER_CACHE[key] = out
+    return out
+
+
+def _recover_signer_uncached(digest_hex, signature_hex):
+    if not isinstance(signature_hex, str) or not signature_hex.startswith("0x"):
+        return None, "signature is missing or not a 0x hex string"
+    if len(signature_hex) != 132:
+        return None, f"signature is {len(signature_hex) - 2} hex chars, not 65 bytes"
+    try:
+        sig = bytes.fromhex(signature_hex[2:])
+    except ValueError:
+        return None, "signature is not hex"
+    r = int.from_bytes(sig[0:32], "big")
+    s = int.from_bytes(sig[32:64], "big")
+    v = sig[64]
+    if not 1 <= r < SECP256K1_N:
+        return None, "r out of range"
+    if not 1 <= s < SECP256K1_N:
+        return None, "s out of range"
+    if s > SECP256K1_HALF_N:
+        return None, "high-s signature (s > n/2)"
+    if v >= 27:
+        v -= 27
+    if v not in (0, 1):
+        return None, f"unsupported recovery id (v byte {sig[64]})"
+    x = r
+    y2 = (pow(x, 3, SECP256K1_P) + 7) % SECP256K1_P
+    y = pow(y2, (SECP256K1_P + 1) // 4, SECP256K1_P)  # p % 4 == 3
+    if y * y % SECP256K1_P != y2:
+        return None, "r is not the x coordinate of a curve point"
+    if y & 1 != v:
+        y = SECP256K1_P - y
+    # Q = r^-1 (s*R - z*G)
+    z = int(digest_hex, 16) % SECP256K1_N
+    s_r = _ec_mul(s, (x, y))
+    z_g = _ec_mul(z, _SECP256K1_G)
+    neg_z_g = None if z_g is None else (z_g[0], (-z_g[1]) % SECP256K1_P)
+    q = _ec_mul(pow(r, -1, SECP256K1_N), _ec_add(s_r, neg_z_g))
+    if q is None:
+        return None, "recovered the point at infinity"
+    public_key = q[0].to_bytes(32, "big") + q[1].to_bytes(32, "big")
+    return keccak256(public_key)[12:].hex(), None
+
+
+def signature_error(digest_hex, signature_hex, expected_signer):
+    """None when `signature_hex` is a valid low-s ECDSA signature by `expected_signer`
+    over `digest_hex`; otherwise the reason string behind `InvalidSignature`.
+
+    The same rule applies to a receipt signature (consumer step 2: REJECT, InvalidSignature)
+    and to an attestation signature (attestation_check: ATTESTATION_SIGNATURE_INVALID).
+    ERC-1271 contract signers are out of scope of this off-chain check.
+    """
+    recovered, why = recover_signer(digest_hex, signature_hex)
+    if recovered is None:
+        return f"InvalidSignature: {why}"
+    if recovered != expected_signer.lower().replace("0x", ""):
+        return f"InvalidSignature: recovered {recovered} != signer {expected_signer}"
+    return None
+
+
+def _is_high_s_form(low_s_hex, high_s_hex):
+    """True when `high_s_hex` is the high-s form (s' = n - s, same r, v flipped) of `low_s_hex`."""
+    lo = bytes.fromhex(low_s_hex[2:])
+    hi = bytes.fromhex(high_s_hex[2:])
+    if len(lo) != 65 or len(hi) != 65:
+        return False
+    s_lo = int.from_bytes(lo[32:64], "big")
+    s_hi = int.from_bytes(hi[32:64], "big")
+    if lo[0:32] != hi[0:32] or not 0 < s_lo <= SECP256K1_HALF_N or s_hi <= SECP256K1_HALF_N:
+        return False
+    if s_hi != SECP256K1_N - s_lo:
+        return False
+    v_lo = lo[64] - 27 if lo[64] >= 27 else lo[64]
+    v_hi = hi[64] - 27 if hi[64] >= 27 else hi[64]
+    return v_hi == (v_lo ^ 1)
+
+
 def structural_error(r):
     """Mirror ReferenceVerdictRegistry._validate order; None when valid."""
     if r["evaluator"].lower() == ZERO20:
@@ -271,21 +423,42 @@ def binding_error(r, ctx, domain):
     return None
 
 
+# Fixed attestationCheck.reason labels, in check order (ERC-XXXX v3.1, attestation section).
+ATTESTATION_REASONS = (
+    "ATTESTATION_MISSING",
+    "ATTESTATION_DIGEST_MISMATCH",
+    "ATTESTATION_SIGNATURE_INVALID",
+    "ATTESTER_NOT_TRUSTED",
+    "ATTESTER_IS_EVALUATOR",
+    "ATTESTATION_BINDING_MISMATCH",
+    "ATTESTATION_INVALID_WINDOW",
+    "ATTESTATION_NOT_YET_VALID",
+    "ATTESTATION_EXPIRED",
+)
+
+
 def attestation_check(att, policy, r, ctx, domain):
-    """Verify an IndependenceAttestation presented under policy.attestation-required."""
+    """Verify an IndependenceAttestation presented under policy.attestation-required.
+
+    The checks run in the order of ATTESTATION_REASONS; the first failure names the reason.
+    A valid EIP-712 signature by `attester` is required: 65 bytes, low-s (s <= n/2), and
+    recovery yields `attester` (ATTESTATION_SIGNATURE_INVALID otherwise). Any failure is a
+    consumer-side denial of a PASS: HOLD with INDEPENDENCE_REQUIRED (15), never a verdict.
+    """
     if att is None:
         return {"present": False, "valid": False, "reason": "ATTESTATION_MISSING"}
     a = att["signed"]
     attester = a["attester"].lower()
     trusted = [x.lower() for x in policy.get("trustedAttesters", [])]
-    if att.get("digest") is not None and att["digest"].lower() != attestation_digest(a, domain).lower():
+    recomputed = attestation_digest(a, domain)
+    if att.get("digest") is not None and att["digest"].lower() != recomputed.lower():
         return {"present": True, "valid": False, "reason": "ATTESTATION_DIGEST_MISMATCH"}
-    if attester == ZERO20:
+    if signature_error(recomputed, att.get("signature"), a["attester"]) is not None:
+        return {"present": True, "valid": False, "reason": "ATTESTATION_SIGNATURE_INVALID"}
+    if attester == ZERO20 or attester not in trusted:
         return {"present": True, "valid": False, "reason": "ATTESTER_NOT_TRUSTED"}
     if attester == r["evaluator"].lower():
         return {"present": True, "valid": False, "reason": "ATTESTER_IS_EVALUATOR"}
-    if attester not in trusted:
-        return {"present": True, "valid": False, "reason": "ATTESTER_NOT_TRUSTED"}
     for k in ("requestId", "targetContract", "subjectId", "evaluator", "client", "provider"):
         if a[k].lower() != r[k].lower():
             return {"present": True, "valid": False, "reason": "ATTESTATION_BINDING_MISMATCH"}
@@ -403,10 +576,17 @@ def main(path):
         if digest(r, domain) != exp["digest"]:
             errors.append(f"{vid}: digest mismatch")
         sig = v.get("signature")
-        if sig is not None and (not isinstance(sig, str) or len(sig) != 132 or not sig.startswith("0x")):
-            errors.append(f"{vid}: signature must be a 65-byte hex string (0x + 130 hex)")
+        sig_err = None
+        if sig is not None:
+            # v3.1: verify, don't just measure. 65 bytes, low-s, and recovery == evaluator.
+            sig_err = signature_error(digest(r, domain), sig, r["evaluator"])
         if is_independent(r) != exp["isIndependent"]:
             errors.append(f"{vid}: isIndependent mismatch")
+        if "fresh" in exp:
+            fs = ctx.get("firstSeenAt")
+            fresh = r["observedAt"] <= ctx["now"] < r["validUntil"] and not (fs is not None and fs < r["observedAt"])
+            if exp["fresh"] != fresh:
+                errors.append(f"{vid}: fresh {exp['fresh']} != {fresh}")
 
         serr = structural_error(r)
         if (serr is None) != exp["structuralValid"]:
@@ -419,6 +599,18 @@ def main(path):
             errors.append(f"{vid}: bindingValid mismatch ({berr})")
         if berr is not None and exp.get("rejectionReason") != berr:
             errors.append(f"{vid}: rejectionReason {exp.get('rejectionReason')} != {berr}")
+
+        # v3.1: a receipt signature that is malformed, high-s or by another signer is rejected
+        # in consumer step 2 with rejectionReason InvalidSignature (no effective verdict).
+        if exp.get("rejectionReason") == "InvalidSignature":
+            if sig is None:
+                errors.append(f"{vid}: InvalidSignature expected but the vector carries no signature")
+            elif sig_err is None:
+                errors.append(f"{vid}: expected rejectionReason InvalidSignature but the signature verifies")
+            if exp.get("structuralValid") is not True or exp.get("bindingValid") is not True:
+                errors.append(f"{vid}: an InvalidSignature vector must be structurally and binding valid")
+        elif sig is not None and sig_err is not None:
+            errors.append(f"{vid}: signature check failed ({sig_err})")
 
         # an attestation bundle, when present, must carry its own correct digest
         if ctx.get("attestation") is not None:
@@ -584,9 +776,13 @@ def main(path):
         errors.append("coverage: missing attestation-required HOLD vector (A)")
     if not any(v["context"]["policy"].get("independenceRequirement") == "attestation-required" and v["expected"].get("countsAsIndependentQualitySignal") is True for v in doc["vectors"]):
         errors.append("coverage: missing attestation-required EXECUTE vector (B)")
-    for reason in ("ATTESTATION_BINDING_MISMATCH", "ATTESTER_NOT_TRUSTED", "ATTESTATION_EXPIRED", "ATTESTER_IS_EVALUATOR"):
+    for reason in ("ATTESTATION_MISSING", "ATTESTATION_BINDING_MISMATCH", "ATTESTER_NOT_TRUSTED", "ATTESTATION_EXPIRED",
+                   "ATTESTER_IS_EVALUATOR", "ATTESTATION_SIGNATURE_INVALID", "ATTESTATION_NOT_YET_VALID"):
         if not any(v["expected"].get("attestationCheck", {}).get("reason") == reason for v in doc["vectors"]):
             errors.append(f"coverage: missing attestation negative control {reason}")
+    for reason in sorted({v["expected"].get("attestationCheck", {}).get("reason") for v in doc["vectors"]}
+                         - set(ATTESTATION_REASONS) - {None}):
+        errors.append(f"coverage: unknown attestationCheck.reason {reason}")
     if not any(v["expected"].get("rejectedField") == "evidenceRuleHash" for v in doc["vectors"]):
         errors.append("coverage: missing evidenceRuleHash binding-mismatch vector")
 
@@ -618,8 +814,11 @@ def main(path):
             if cid in byid and byid["V19"]["receipt"] != cv["receipt"]:
                 errors.append(f"{cid}: clock vectors must share one receipt")
         sigvecs = [v["id"] for v in doc["vectors"] if v.get("signature") is not None]
-        if sorted(sigvecs) != sorted(clock_ids):
-            errors.append(f"coverage: signature-carrying vectors {sigvecs} != {clock_ids}")
+        # v3.1: the four clock vectors share the signed PASS fixture; V39-V41 carry a valid
+        # signature over a structurally invalid receipt; V42/V43 are the signature negatives.
+        expected_sigvecs = clock_ids + ["V39", "V40", "V41", "V42", "V43"]
+        if sigvecs != expected_sigvecs:
+            errors.append(f"coverage: signature-carrying vectors {sigvecs} != {expected_sigvecs}")
         r19 = byid.get("V19", {}).get("receipt")
         if r19:
             pts = {
@@ -676,16 +875,102 @@ def main(path):
                and v["expected"].get("disposition") == "EXECUTE" for v in doc["vectors"]):
         errors.append("coverage: missing now == validUntil - 1 inside PASS vector")
 
+    # --- V39-V51 coverage: Baby Blue Viper conformance extra inputs X01-X13 ----------------
+    if [v["id"] for v in doc["vectors"]] != [f"V{i:02d}" for i in range(1, 52)]:
+        errors.append("coverage: vectors must be V01..V51 in order (51)")
+    conformance = doc.get("conformanceVectors", {})
+    expected_map = {f"V{39 + n}": f"X{n + 1:02d}" for n in range(13)}
+    if conformance.get("mapping") != expected_map:
+        errors.append("coverage: conformanceVectors.mapping must map V39-V51 to X01-X13")
+    expected_rules = {
+        "V39": "s5_rule", "V40": "s5_finality", "V41": "s5_range", "V42": "sig_signer", "V43": "sig_low_s",
+        "V44": "a2_signer", "V45": "a2_low_s", "V46": "a3_requestId", "V47": "a3_targetContract",
+        "V48": "a3_evaluator", "V49": "a3_client", "V50": "a3_provider", "V51": "a4_not_yet",
+    }
+    if conformance.get("rules") != expected_rules:
+        errors.append("coverage: conformanceVectors.rules must list the thirteen rule names")
+    for vid, rule in expected_rules.items():
+        cv = byid.get(vid)
+        if cv is None:
+            errors.append(f"coverage: missing {vid}")
+            continue
+        if cv.get("rule") != rule:
+            errors.append(f"{vid}: rule tag {cv.get('rule')} != {rule}")
+        src = cv.get("source", {})
+        if src.get("vector") != expected_map[vid] or src.get("commit") != "83d4972f77b7a69670546e581aea7efaaf2e963b" \
+                or src.get("sha256") != "83c25b7246136dcbd50181ce5fff3ac3c799816bee9877cf2bfe7256a903ec2e":
+            errors.append(f"{vid}: source must name {expected_map[vid]} at commit 83d4972f with the extra-vectors.json SHA-256")
+    # the structural negatives V39-V41: retired by the v3 structural rule, not a verdict
+    for vid in ("V39", "V40", "V41"):
+        cv = byid.get(vid)
+        if cv is not None and (cv["expected"].get("structuralError") != "InvalidBinding"
+                               or cv["expected"].get("disposition") != "REJECT"
+                               or cv["expected"].get("structuralValid") is not False):
+            errors.append(f"{vid}: must be a REJECT structural negative (InvalidBinding)")
+    # signature negatives: V42/V43 receipt signatures, V44/V45 attestation signatures
+    neg = doc.get("signatureNegatives", {})
+    if neg.get("receipt") != {"V42": "wrong_signer", "V43": "high_s"} or neg.get("attestation") != {"V44": "wrong_signer", "V45": "high_s"}:
+        errors.append("coverage: signatureNegatives must name V42/V43 (receipt) and V44/V45 (attestation)")
+    for vid in ("V42", "V44"):
+        cv = byid.get(vid)
+        if cv is None:
+            continue
+        if vid == "V42":
+            rec, why = recover_signer(cv["expected"]["digest"], cv["signature"])
+            if rec is None or rec == cv["receipt"]["evaluator"].lower().replace("0x", ""):
+                errors.append("V42: the wrong-signer signature must recover to a signer other than the evaluator")
+        else:
+            att = cv["context"]["attestation"]
+            rec, why = recover_signer(cv["context"]["attestation"]["digest"], att["signature"])
+            if rec is None or rec == att["signed"]["attester"].lower().replace("0x", ""):
+                errors.append("V44: the wrong-signer attestation signature must recover to a signer other than the attester")
+    for vid in ("V43", "V45"):
+        cv = byid.get(vid)
+        if cv is None:
+            continue
+        sig_hex = cv["signature"] if vid == "V43" else cv["context"]["attestation"]["signature"]
+        raw = bytes.fromhex(sig_hex[2:])
+        if int.from_bytes(raw[32:64], "big") <= SECP256K1_HALF_N:
+            errors.append(f"{vid}: must carry a high-s signature (s > n/2)")
+        if recover_signer(cv["expected"]["digest"] if vid == "V43" else cv["context"]["attestation"]["digest"], sig_hex)[0] is not None:
+            errors.append(f"{vid}: a high-s signature must not pass recover_signer")
+    # V43 is the high-s form of the signed PASS fixture; V45 is the high-s form of V32's attestation
+    v43, fx_sig = byid.get("V43", {}).get("signature"), doc.get("signedPassFixture", {}).get("signature")
+    if v43 and fx_sig and not _is_high_s_form(fx_sig, v43):
+        errors.append("V43: not the high-s form (s' = n - s, v flipped) of signedPassFixture.signature")
+    v32_att = byid.get("V32", {}).get("context", {}).get("attestation", {})
+    v45_att = byid.get("V45", {}).get("context", {}).get("attestation", {})
+    if v32_att.get("signature") and v45_att.get("signature") and not _is_high_s_form(v32_att["signature"], v45_att["signature"]):
+        errors.append("V45: not the high-s form (s' = n - s, v flipped) of V32's attestation signature")
+    # V44-V51: attestation negatives expected as HOLD with INDEPENDENCE_REQUIRED (15), never a numeric reasonCode
+    for vid in [f"V{i:02d}" for i in range(44, 52)]:
+        cv = byid.get(vid)
+        if cv is None:
+            continue
+        e = cv["expected"]
+        if (e.get("disposition"), e.get("effectiveVerdict"), e.get("effectiveReasonCode"), e.get("actionAllowed")) != ("HOLD", "PASS", "INDEPENDENCE_REQUIRED", False):
+            errors.append(f"{vid}: an attestation failure must be HOLD / PASS / INDEPENDENCE_REQUIRED (15) / actionAllowed false")
+        if e.get("countsAsIndependentQualitySignal") is not False:
+            errors.append(f"{vid}: an attestation failure must not count as an independent quality signal")
+    # V42/V43: REJECT with InvalidSignature and no effective verdict
+    for vid in ("V42", "V43"):
+        cv = byid.get(vid)
+        if cv is None:
+            continue
+        e = cv["expected"]
+        if (e.get("disposition"), e.get("rejectionReason"), e.get("effectiveVerdict")) != ("REJECT", "InvalidSignature", None):
+            errors.append(f"{vid}: a bad receipt signature must be REJECT / InvalidSignature with no effective verdict")
+
     print(f"vectors: {len(doc['vectors'])}")
     if errors:
         print("FAILED")
         for e in errors:
             print(" -", e)
         return 1
-    print("OK: all digests, structural rules, policy field, attestation checks, evidence rule/finality, effective verdicts and coverage match")
+    print("OK: all 51 digests and receipt signatures (low-s ECDSA recovery), structural rules, policy field, attestation checks (signature included), evidence rule/finality, effective verdicts and coverage match")
     return 0
 
 
 if __name__ == "__main__":
-    p = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "verdict-vectors-v3.json")
+    p = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "verdict-vectors-v3.1.json")
     sys.exit(main(p))
